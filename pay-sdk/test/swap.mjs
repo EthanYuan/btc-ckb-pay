@@ -273,3 +273,166 @@ test("H-08 H-09 H-10 H-23 H-25 H-26 backup, failed writes, early observation and
     ),
   );
 });
+test("H-08 H-09 H-23 H-26 recover by script after replacement and track both chains separately", async () => {
+  const r = setup(),
+    o = r.deal;
+  const claim = pay.claimSpore(config, r.buyer, r.current, clock, 1000n, r.bv);
+  const { cell } = r.current;
+  const hit = { txHash: cell.outPoint.txHash, cellIndex: 0n, isInput: false };
+  let spent = false;
+  const ckb = {
+    async getHeaderByNumberNoCache(n) {
+      return {
+        number: BigInt(n),
+        hash: n === 0 ? config.ckbGenesis : h(4),
+        timestamp: BigInt(t) * 1000n,
+      };
+    },
+    async getTipHeader() {
+      return { number: 124n, timestamp: BigInt(t) * 1000n };
+    },
+    async *findTransactionsByLock(lock) {
+      assert.ok(lock.eq(cell.cellOutput.lock));
+      if (spent) yield { isInput: true, txHash: claim.hash() };
+      yield hit;
+    },
+    async getTransactionNoCache(hash) {
+      return {
+        transaction: hash === claim.hash() ? claim : r.tx,
+        status: "committed",
+        blockNumber: 100n,
+        blockHash: h(4),
+      };
+    },
+    async getCellLiveNoCache() {
+      return spent ? undefined : cell;
+    },
+  };
+  const txid = parseBitcoin(r.funding.raw).txid;
+  const btc = {
+    async hash() {
+      return config.bitcoinGenesis;
+    },
+    async *transactions(script) {
+      assert.equal(script, r.request.script);
+      yield { txid, vout: [{ scriptpubkey: script.slice(2), value: 54000 }] };
+    },
+    async raw(id) {
+      assert.equal(id, txid);
+      return r.funding.raw;
+    },
+    async status() {
+      return 80;
+    },
+    async height() {
+      return 83;
+    },
+    async outspend() {
+      return undefined;
+    },
+  };
+  r.seller.funding = { txid: h(5).slice(2), vout: 8 };
+  const restored = await pay.reopenSwap(config, r.seller, ckb, btc, r.sv, t);
+  assert.equal(restored.funding[0].point.txid, txid);
+  assert.equal(restored.deposits[0].status, "locked");
+  assert.equal(restored.backupChanged, true);
+  const local = pay.loadBundle(config, r.digest, "seller", r.sv);
+  assert.equal(local.funding.txid, txid);
+  assert.equal(local.deposit.txHash, cell.outPoint.txHash);
+  spent = true;
+  const final = await pay.reopenSwap(config, r.seller, ckb, btc, r.sv, t + 501);
+  assert.equal(final.deposits[0].status, "claimed");
+  assert.equal(final.funding[0].status, "locked");
+  assert.equal(
+    pay.loadBundle(config, r.digest, "seller", r.sv).secret,
+    r.b.secret,
+  );
+  const paid = spend(r, r.seller);
+  btc.outspend = async () => paid.txid;
+  btc.raw = async (id) => (id === paid.txid ? paid.raw : r.funding.raw);
+  const end = await pay.reopenSwap(config, r.seller, ckb, btc, r.sv, t + 530);
+  assert.equal(end.funding[0].status, "claimed");
+  btc.status = async (id) => (id === paid.txid ? null : 80);
+  const pending = await pay.reopenSwap(
+    config,
+    r.seller,
+    ckb,
+    btc,
+    r.sv,
+    t + 540,
+  );
+  assert.equal(pending.funding[0].status, "pendingClaim");
+});
+test("H-19 read the unconfirmed claim by transaction id and keep the verified secret", async () => {
+  const r = setup();
+  const claim = pay.claimSpore(config, r.buyer, r.current, clock, 1000n, r.bv);
+  const ckb = {
+    getTransactionNoCache: async () => ({
+      status: "pending",
+      transaction: claim,
+    }),
+  };
+  await pay.observeClaim(
+    ckb,
+    r.seller,
+    r.current.cell.outPoint,
+    claim.hash(),
+    t + 530,
+    r.sv,
+  );
+  assert.equal(
+    pay.loadBundle(config, r.digest, "seller", r.sv).secret,
+    r.b.secret,
+  );
+});
+test("H-02 H-03 H-04 H-11 check length independently of hash, price, network, recipient and fee", async () => {
+  const r = setup(),
+    secret = r.b.secret + "00",
+    bad = { ...r.deal, hash: ccc.hexFrom(sha256(ccc.bytesFrom(secret))) };
+  assert.throws(() => pay.checkSecret(bad, secret));
+  const wrong = new Transaction({ allowUnknownOutputs: true });
+  wrong.addInput({ txid: h(6).slice(2), index: 0 });
+  wrong.addOutput({ amount: 53999n, script: ccc.bytesFrom(r.request.script) });
+  assert.throws(() =>
+    pay.fundingPoint(r.deal, {
+      ...r.funding,
+      raw: ccc.hexFrom(wrong.unsignedTx),
+    }),
+  );
+  assert.throws(() =>
+    pay.newBundle({ ...config, bitcoinGenesis: h(0) }, r.deal, r.b),
+  );
+  const now = { ...clock, bitcoinMedian: t + 60000 };
+  for (const fee of [0n, 54000n])
+    assert.throws(() => spend(r, r.buyer, now, fee));
+  assert.throws(() =>
+    pay.bitcoinSpend(config, r.buyer, r.funding, "0x6a", 3n, now),
+  );
+  assert.throws(() =>
+    pay.bitcoinSpend(
+      config,
+      r.buyer,
+      { ...r.funding, live: false },
+      destination,
+      3n,
+      now,
+    ),
+  );
+  const signed = spend(r, r.buyer, now);
+  const btc = {
+    profile: config,
+    hash: async () => h(0),
+    send: async () => new Response(signed.txid),
+  };
+  await assert.rejects(pay.broadcastBitcoin(btc, signed));
+  btc.hash = async () => config.bitcoinGenesis;
+  assert.equal(await pay.broadcastBitcoin(btc, signed), signed.txid);
+});
+test("H-08 H-09 importing a genuine bundle of a different order must fail immediately", () => {
+  const r = setup(),
+    other = setup();
+  assert.throws(
+    () => pay.importBundle(config, r.backup, other.digest),
+    /wrong backup/,
+  );
+});
