@@ -69,3 +69,4 @@ Run `make setup` once and `make check` offline.
 | Change | Check |
 |---|---|
 | Encode order terms and proof witnesses | `make check` |
+| Deliver fixed-recipient BTC orders and reclaim expired orders | `make check` |

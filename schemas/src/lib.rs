@@ -4,6 +4,10 @@
 extern crate alloc;
 use alloc::{vec, vec::Vec};
 use btc_ckb_cell_rules::{amount_after_fee, timestamp_seconds, Timestamp};
+use btc_ckb_commit::{
+    digest, has_exactly_one_marked_output, has_matching_output, CellReference, Purpose,
+};
+use btc_tx::StrippedTransaction;
 use ckb_gen_types::{packed::Script, prelude::*};
 use sha2::{Digest, Sha256};
 
@@ -152,6 +156,36 @@ impl Order {
     }
     pub fn target(&self) -> Option<u32> {
         self.deadline.checked_add(self.depth.into())
+    }
+    pub fn purpose(&self, pay_vout: u32, chosen: Option<&[u8]>) -> Result<Purpose> {
+        if self.version != 0 {
+            return Err(Error::Mode);
+        }
+        match (self.mode, &self.recipient, chosen) {
+            (0, Some(_), None) => Ok(Purpose::Payment { pay_vout }),
+            _ => Err(Error::Mode),
+        }
+    }
+    /// Called after SPV verification, and for matching candidates in payment history.
+    pub fn destination<'a>(&'a self, cell: &CellReference, p: &'a Proof) -> Result<&'a [u8]> {
+        let tx = StrippedTransaction::parse(&p.tx).map_err(|_| Error::Payment)?;
+        let out = tx.outputs().nth(p.vout as usize).ok_or(Error::Payment)?;
+        if out.value_sats < self.amount || out.script_pubkey != self.payee {
+            return Err(Error::Payment);
+        }
+        let chosen = p.authorization.as_ref().map(|a| a.recipient.as_slice());
+        let purpose = self.purpose(p.vout, chosen)?;
+        if !has_exactly_one_marked_output(&tx) || !has_matching_output(&tx, &digest(cell, purpose))
+        {
+            return Err(Error::Commitment);
+        }
+        if self.payer != [0; 20] {
+            let prev = StrippedTransaction::parse(p.previous.as_deref().ok_or(Error::Payer)?)
+                .map_err(|_| Error::Payer)?;
+            tx.p2wpkh_sighash_all(p.vin, &prev, &self.payer)
+                .map_err(|_| Error::Payer)?;
+        }
+        chosen.or(self.recipient.as_deref()).ok_or(Error::Mode)
     }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
