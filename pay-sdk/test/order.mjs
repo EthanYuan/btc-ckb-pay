@@ -442,3 +442,136 @@ test("D-05 D-06 D-01 zero-balance recipient needs no extra CKB input", () => {
     assert.equal(spend.inputs[0].previousOutput.txHash, tx.hash());
   }
 });
+const source = new Transaction({ allowUnknownOutputs: true });
+source.addInput({ txid: hex(7).slice(2), index: 3 });
+source.addOutput({ amount: 222222n, script: ccc.bytesFrom(wallet.script) });
+const mine = { previousTx: ccc.hexFrom(source.unsignedTx), vout: 0 };
+const memory = () => {
+  const map = new Map();
+  return {
+    getItem: (k) => map.get(k) ?? null,
+    setItem: (k, v) => map.set(k, v),
+  };
+};
+function scenario(overrides = {}) {
+  const storage = memory(),
+    calls = [],
+    o = order();
+  const plan = pay.planPayment(profile, o, req, [mine], 500n, wallet.script);
+  const review = async () => ({
+    order: o,
+    plan,
+    context: buyerContext,
+    checks: pay.checkBeforePayment(profile, o, req, buyerContext),
+  });
+  const signer = {
+    async signPsbt(psbt) {
+      calls.push("sign");
+      const tx = Transaction.fromPSBT(ccc.bytesFrom(psbt), {
+        allowUnknownOutputs: true,
+      });
+      tx.sign(key);
+      tx.finalize();
+      return ccc.hexFrom(tx.toPSBT());
+    },
+    async broadcastPsbt(psbt) {
+      calls.push("send");
+      return (
+        "0x" +
+        Transaction.fromPSBT(ccc.bytesFrom(psbt), { allowUnknownOutputs: true })
+          .id
+      );
+    },
+  };
+  return { calls, storage, review, signer, plan, ...overrides };
+}
+test("D-52 D-64 preserve the instruction before signing, suppress a retry after restart", async () => {
+  const s = scenario();
+  const r = await pay.payWithWallet(s);
+  assert.equal(r.txid.length, 64);
+  assert.deepEqual(s.calls, ["sign", "send"]);
+  assert.equal(pay.savedPayment(s.storage, s.plan.instruction).txid, r.txid);
+  await assert.rejects(pay.payWithWallet(s), /pending/);
+  const again = scenario();
+  again.signer.broadcastPsbt = async () => {
+    throw Error("transport");
+  };
+  await assert.rejects(pay.payWithWallet(again), /transport/);
+  await assert.rejects(pay.payWithWallet(again), /pending/);
+  assert.equal(again.calls.length, 1);
+});
+test("D-50 D-59 recheck chain and payment after the wallet prompt, never send on a storage failure", async () => {
+  for (const bad of ["order", "check", "storage", "lateStorage"]) {
+    const s = scenario(),
+      base = s.review;
+    let n = 0;
+    s.review = async () => {
+      const a = await base();
+      if (++n === 2) {
+        if (bad === "order")
+          a.plan = {
+            ...a.plan,
+            instruction: { ...a.plan.instruction, orderBlockHash: hex(3) },
+          };
+        if (bad === "check") a.checks.canPay = false;
+      }
+      return a;
+    };
+    if (bad === "storage") s.storage.setItem = () => {};
+    if (bad === "lateStorage") {
+      const set = s.storage.setItem;
+      s.storage.setItem = (k, v) => {
+        if (!JSON.parse(v).txid) set(k, v);
+      };
+    }
+    await assert.rejects(pay.payWithWallet(s));
+    assert.deepEqual(s.calls, bad === "storage" ? [] : ["sign"]);
+  }
+});
+test("D-48 D-52 script history ignores a bad payment, checks later pages and fails closed on an outage", async () => {
+  const { plan } = scenario(),
+    o = order();
+  const tx = Transaction.fromPSBT(ccc.bytesFrom(plan.psbt), {
+    allowUnknownOutputs: true,
+  });
+  const raw = ccc.hexFrom(tx.unsignedTx),
+    valid = { raw, height: 999 };
+  const scan = async function* () {
+    yield { raw: mine.previousTx, height: 15 };
+    yield { ...valid, height: 1001 };
+    yield { ...valid, height: null };
+    yield valid;
+  };
+  assert.equal((await pay.history(o, scan())).status, "confirmed");
+  assert.equal(
+    (
+      await pay.history(
+        o,
+        (async function* () {
+          yield { ...valid, height: null };
+        })(),
+      )
+    ).status,
+    "unconfirmed",
+  );
+  assert.equal(
+    (
+      await pay.history(
+        o,
+        (async function* () {
+          yield { ...valid, height: 1001 };
+        })(),
+      )
+    ).status,
+    "clear",
+  );
+  await assert.rejects(
+    pay.history(
+      o,
+      (async function* () {
+        throw Error("offline");
+      })(),
+    ),
+    /offline/,
+  );
+});
