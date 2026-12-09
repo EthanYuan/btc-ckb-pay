@@ -88,3 +88,4 @@ Run `make setup` once and `make check` offline.
 | Display checkout checks, proof details and reclaim clocks | `make check` |
 | Render the checkout actions and the resulting receipt | `make check` |
 | Run the bilingual checkout and isolate Playground scenarios | `make check` |
+| Connect the checkout to CCC wallet and payment evidence | `make check` |

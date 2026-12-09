@@ -96,6 +96,7 @@ function Illustration({ request }: { request: boolean }) {
   );
 }
 
+import { NetworkOrder } from './NetworkOrder';
 import { selectProfile } from './networks';
 export function Testnet({ route }: { route: Route }) {
   const profile = selectProfile(route.network);
@@ -128,6 +129,7 @@ export function Testnet({ route }: { route: Route }) {
                   'Pay the seller directly on Bitcoin. Anyone can submit proof and the contract delivers the artwork to the CKB address in the order.',
                 )}
           </p>
+          <NetworkOrder key={route.view} route={route} />
           {!profile.deployment && (
             <div className="network-note">
               <Icon name="lock" size={18} />
