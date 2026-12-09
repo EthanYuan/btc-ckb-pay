@@ -84,3 +84,4 @@ Run `make setup` once and `make check` offline.
 | Replay a Bitcoin payment request with a simulated clock | `make check` |
 | Simulate Spore purchases and expired orders | `make check` |
 | Explain late payments and check each replay in both languages | `make check` |
+| Select a network separately from Playground and wallet state | `make check` |

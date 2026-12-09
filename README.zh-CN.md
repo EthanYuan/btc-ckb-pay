@@ -84,3 +84,4 @@
 | 用模拟时钟回放 BTC 收款请求 | `make check` |
 | 模拟购买作品和卖家到期取回 | `make check` |
 | 解释迟付与四组双语回放 | `make check` |
+| 分离网络、练习场与钱包状态 | `make check` |
