@@ -1,0 +1,7 @@
+{
+  "network": "Testnet3",
+  "manifest": "../deployments/testnet.json",
+  "ckbRpc": "https://testnet.ckb.dev",
+  "bitcoinApi": "https://blockstream.info/testnet/api",
+  "proofs": {}
+}

@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["schemas","contracts/*"]
+members = ["schemas","contracts/*","tools/deliver"]
 exclude = ["build"]
 
 [workspace.dependencies]

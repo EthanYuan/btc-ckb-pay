@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "network": "Testnet4",
+  "ckbGenesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "bitcoinGenesis": "00000000da84f2bafbbc53dee25a72ae507ff4914b867c565be350b0da8bf043",
+  "confirmations": 24,
+  "deployment": null,
+  "previous": []
+}
