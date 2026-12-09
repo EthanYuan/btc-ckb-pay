@@ -1,0 +1,46 @@
+.listing-form {
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 14px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.listing-form summary {
+  font-weight: 600;
+  padding: 3px 0;
+}
+.listing-form p {
+  line-height: 1.55;
+  margin: 4px 0;
+}
+.listing-form details[open],
+.listing-form fieldset,
+.listing-review {
+  display: grid;
+  gap: 12px;
+  margin: 12px 0 2px;
+}
+.listing-form label:has(input[type='checkbox']) {
+  display: block;
+  line-height: 1.55;
+}
+.listing-form textarea {
+  font: 12px var(--mono);
+  width: 100%;
+  min-height: 7em;
+  resize: vertical;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  padding: 8px;
+  background: var(--panel);
+  color: var(--txt);
+}
+.listing-form pre,
+.listing-review {
+  background: var(--wash);
+  color: var(--txt);
+  padding: 12px;
+  border-radius: 10px;
+  line-height: 1.55;
+  min-width: 0;
+}

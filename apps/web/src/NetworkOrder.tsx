@@ -7,9 +7,15 @@ import { translate, type Route } from './mode';
 
 type Provider = ConstructorParameters<typeof UniSat.Signer>[1];
 import { pointOf, walletChain } from './session';
+import { PublicListing } from './PublicListing';
 import { Swap } from './Swap';
 async function connectWallet(profile: pay.Profile, provider?: Provider) {
-  if (!provider || !provider.getChain || profile.network === 'Mainnet' || !profile.deployment)
+  if (
+    !provider ||
+    !provider.getChain ||
+    profile.network === 'Mainnet' ||
+    (!profile.deployment && !profile.previous.some((d) => d.publicSales === true))
+  )
     throw Error('Testnet wallet unavailable');
   const walletGenesis = async () => {
     const chain = await provider.getChain!();
@@ -231,6 +237,29 @@ export function NetworkOrder({ route }: { route: Route }) {
           return '';
         })}
       </div>
+      {route.view === 'art' && (
+        <>
+          <PublicListing
+            key={wallet?.wallet.publicKey ?? 'read'}
+            lang={route.lang}
+            profile={profile}
+            client={client}
+            btc={btc}
+            wallet={wallet}
+            busy={busy}
+            run={run}
+          />
+          {!profile.deployment &&
+            profile.network !== 'Mainnet' &&
+            profile.previous.some((d) => d.publicSales === true) &&
+            !wallet &&
+            button(t('连接钱包撤单', 'Connect to cancel'), async () => {
+              const s = await connectWallet(profile, (window as Window & { unisat?: Provider }).unisat);
+              setWallet(s);
+              return s.wallet.script;
+            })}
+        </>
+      )}
       {write && route.view === 'art' && (
         <Swap
           lang={route.lang}
