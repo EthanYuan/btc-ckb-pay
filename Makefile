@@ -7,6 +7,7 @@ check: contracts
 	cargo clippy --locked --offline --workspace --all-targets -- -D warnings
 	cargo test --locked --offline --workspace
 	npm test --prefix pay-sdk
+	cargo test --locked --offline -p pay-protocol --test vm o12_sdk_spends_in_ckb_vm -- --ignored --nocapture
 	$(MAKE) -C apps/web check
 	python3 scripts/test-preflight.py
 

@@ -24,6 +24,8 @@ use pay_protocol::*;
 use sha2::{Digest, Sha256};
 
 mod listings;
+#[path = "listings/sdk.rs"]
+mod sdk;
 
 fn mine(h: &mut bitcoin::block::Header) {
     while h.validate_pow(h.target()).is_err() {
@@ -243,6 +245,15 @@ fn run(path: &str, fault: &str) -> Result<u64, String> {
     let args = if hash { h.encode() } else { order.encode() };
     let sale = matches!(path, "fill" | "cancel")
         .then(|| listings::build(path, fault, &cell, &order, &key));
+    let sale = match path {
+        "sdk-fill" | "sdk-cancel" => Some(sdk::build(
+            path == "sdk-cancel",
+            &cell,
+            &instance,
+            &mut point,
+        )),
+        _ => sale,
+    };
     let args = sale.as_ref().map_or(args, |a| a.0.clone());
     let script = ctx
         .build_script_with_hash_type(&code, ScriptHashType::Data2, args.into())

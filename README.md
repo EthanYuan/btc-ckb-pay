@@ -99,6 +99,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Public order settlement | Lock a Spore under an explicitly enabled deployment and recover the canonical purchase or cancellation by outpoint (O-01, O-02, O-07, O-10, O-14). |
 | Publish an offer | Verify the seller, reserve the Bitcoin coin locally and sign only after CKB confirmation (O-08, O-09). |
 | Buy or cancel a public listing | Bind wallet confirmation to the quoted asset, fee, change and recipient. Save the exact transaction before broadcast (O-09, O-10, O-12, O-14). |
+| SDK to VM regression | Run both SDK-built public spends against the compiled order lock and freshly mined local proofs (O-12). |
 
 ## Layout
 
