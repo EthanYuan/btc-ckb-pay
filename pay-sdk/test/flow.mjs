@@ -373,3 +373,6 @@ offerTests(p, fixture);
 
 import { executionTests } from "./support/execution.mjs";
 executionTests(p, fixture);
+
+import { competitionTests } from "./support/competition.mjs";
+competitionTests(p, fixture);

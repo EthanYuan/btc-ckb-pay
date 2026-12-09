@@ -102,6 +102,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | SDK to VM regression | Run both SDK-built public spends against the compiled order lock and freshly mined local proofs (O-12). |
 | Public listing practice | Simulate both buyers and a cancellation in any order. Confirm one spend and submit its proof without a wallet (O-12, O-14). |
 | Network listing controls | Inspect a known order, check an independent quote, preview signing and submit a proof on supported testnets (O-08 to O-10, O-14). |
+| Concurrent purchase regression | Settle each of three conflicting signed spends, then replace the index response and check the committed receipt (O-12, O-14). |
 
 ## Layout
 
