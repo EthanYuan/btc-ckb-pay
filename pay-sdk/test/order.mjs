@@ -1,0 +1,339 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { ccc } from "@ckb-ccc/core";
+import {
+  packRawSporeData,
+  unpackCommonCobuildProof,
+} from "@ckb-ccc/spore/advanced";
+import { readFileSync } from "node:fs";
+import { secp256k1 } from "@noble/curves/secp256k1.js";
+import { Transaction } from "@scure/btc-signer";
+import * as pay from "../dist/index.js";
+const hex = (n, count = 32) =>
+  "0x" + n.toString(16).padStart(2, "0").repeat(count);
+const key = secp256k1.utils.randomSecretKey(),
+  pub = secp256k1.getPublicKey(key),
+  pkh = ccc.hexFrom(ccc.btcEcdsaPublicKeyHash(pub));
+const code = (n) => ({
+  codeHash: hex(n),
+  hashType: "data2",
+  cellDep: { out_point: { tx_hash: hex(n), index: "0x0" }, dep_type: "code" },
+});
+const script = (n, args = "0x") => ccc.Script.from({ ...code(n), args });
+const seller = script(1, "0x04" + pkh.slice(2) + "00"),
+  buyer = script(2),
+  spv = script(3);
+const d = {
+  version: 0,
+  omni: code(1),
+  order: code(4),
+  spore: code(5),
+  xudt: code(6),
+  htlc: code(7),
+  spv: {
+    typeHash: spv.hash(),
+    script: {
+      code_hash: spv.codeHash,
+      hash_type: spv.hashType,
+      args: spv.args,
+    },
+    proofRpc: "https://example.invalid",
+  },
+};
+const profile = {
+  ...JSON.parse(readFileSync("../deployments/testnet.json")),
+  deployment: d,
+};
+const now = 1700000000,
+  inst = {
+    instance: spv.hash(),
+    tip: 900,
+    bitcoinHeight: 901,
+    infoMs: now * 1000,
+    hash: hex(9).slice(2),
+    bitcoinHash: hex(9).slice(2),
+    probeInstance: spv.hash(),
+  };
+const wallet = {
+  ckbGenesis: profile.ckbGenesis,
+  bitcoinGenesis: profile.bitcoinGenesis,
+  walletGenesis: profile.bitcoinGenesis,
+  pkh,
+  publicKey: ccc.hexFrom(pub),
+  script: "0x0014" + pkh.slice(2),
+};
+const req = { kind: "request", memo: "0x1234", amount: 200000n, seller };
+const terms = {
+  version: 0,
+  mode: 0,
+  spvTypeHash: spv.hash(),
+  payerPkh: hex(0, 20),
+  payeeScript: wallet.script,
+  amount: 200000n,
+  deadline: 1000,
+  depth: 6,
+  wait: 3600n,
+  stall: 259200n,
+  fallback: pay.ABS | BigInt(now + 2592000),
+  maxFee: 1000000n,
+  recipient: seller,
+  refund: seller,
+};
+const draft = { terms, capacity: 90000000000n, data: "0x1234" };
+const outPoint = ccc.OutPoint.from({ txHash: hex(8), index: 0 });
+function order(change = {}, q = req, extra = {}) {
+  const draft2 = { ...draft, terms: { ...terms, ...change }, ...extra };
+  const cell = ccc.Cell.from({
+    outPoint,
+    cellOutput: {
+      capacity: draft2.capacity,
+      type: draft2.type,
+      lock: script(4, pay.encodeOrder(draft2.terms)),
+    },
+    outputData: draft2.data,
+  });
+  return {
+    ...pay.readOrder(profile, cell, hex(7)),
+    createdAt: now,
+    confirmations: 24,
+    live: true,
+  };
+}
+const state = { wallet, now, health: inst };
+const buyerContext = {
+  ...state,
+  identityVerified: true,
+  history: "clear",
+  pending: false,
+  confirmed: true,
+  inputsVerified: true,
+  deliveryBytes: 6000,
+};
+test("D-02 D-63 D-71 request uses deployment and all applicable guards", () => {
+  const o = order();
+  assert.equal(pay.checkDraft(profile, draft, req, state).canLock, true);
+  assert.equal(
+    pay.checkBeforePayment(profile, o, req, buyerContext).canPay,
+    true,
+  );
+  for (const change of [
+    { stall: 0n },
+    { wait: 500000n },
+    { amount: 200001n },
+    { maxFee: 100000001n },
+    { depth: 1 },
+    { deadline: 910 },
+    { fallback: 1000n },
+    { recipient: buyer },
+    { payerPkh: pkh },
+    { mode: 4 },
+  ]) {
+    assert.equal(
+      pay.checkDraft(
+        profile,
+        { ...draft, terms: { ...terms, ...change } },
+        req,
+        state,
+      ).canLock,
+      false,
+      JSON.stringify(change, (_, v) => (typeof v === "bigint" ? String(v) : v)),
+    );
+    assert.equal(
+      pay.checkBeforePayment(profile, order(change), req, buyerContext).canPay,
+      false,
+    );
+  }
+  const bad = order();
+  bad.cell.cellOutput.lock.hashType = "type";
+  assert.throws(() => pay.readOrder(profile, bad.cell, bad.blockHash));
+  assert.throws(() =>
+    pay.readOrder({ ...profile, deployment: null }, o.cell, o.blockHash),
+  );
+  assert.equal(
+    pay.readOrder(
+      { ...profile, deployment: null, previous: [d] },
+      o.cell,
+      o.blockHash,
+    ).deployment,
+    d,
+  );
+});
+test("D-20 D-45 D-05 D-06 D-58 compare actual goods and minimum net amount", () => {
+  const direct = { payerPkh: pkh, recipient: buyer };
+  const ck = {
+    kind: "ckb",
+    seller,
+    buyer,
+    amount: 200000n,
+    minCapacity: 89999000000n,
+    payerPkh: pkh,
+  };
+  const ok = (o, q) =>
+    pay.checkBeforePayment(profile, o, q, buyerContext).canPay;
+  assert.ok(ok(order(direct), ck));
+  assert.ok(!ok(order(direct), { ...ck, minCapacity: ck.minCapacity + 1n }));
+  assert.ok(!ok(order({ ...direct, payerPkh: hex(1, 20) }), ck));
+  const type = script(5, hex(4));
+  for (const mime of ["text/plain", "text/plain;mutant[]=0x00"]) {
+    const data = ccc.hexFrom(
+      packRawSporeData({ contentType: mime, content: "0xab" }),
+    );
+    const quote = { ...ck, kind: "spore", type, data };
+    const o = order(direct, quote, { type, data });
+    assert.equal(ok(o, quote), mime === "text/plain");
+    assert.equal(ok(o, { ...quote, data: "0xff" }), false);
+    if (mime === "text/plain") {
+      const tx = pay.reclaim(o, "fallback", now + 2592000, {}, 500n);
+      assert.equal(
+        unpackCommonCobuildProof(tx.witnesses.at(-1)).value.message.actions
+          .length,
+        1,
+      );
+    }
+  }
+  const token = script(6, hex(8)),
+    data = ccc.hexFrom(ccc.numToBytes(23, 16));
+  const q = { ...ck, kind: "xudt", type: token, quantity: 23n };
+  assert.ok(ok(order(direct, q, { type: token, data }), q));
+  for (const [ty, n] of [
+    [script(6, hex(7)), 23n],
+    [token, 24n],
+    [script(6, hex(8) + "01000000"), 23n],
+  ]) {
+    assert.equal(
+      ok(order(direct, q, { type: ty, data }), {
+        ...q,
+        quantity: n,
+        type: ty === token || ty.args.length === 74 ? ty : token,
+      }),
+      false,
+    );
+  }
+});
+test("D-64 D-59 D-57 fail closed on node, proof, wallet and size errors", () => {
+  for (const changes of [{ live: false }, { confirmations: 23 }])
+    assert.ok(
+      !pay.checkBeforePayment(
+        profile,
+        { ...order(), ...changes },
+        req,
+        buyerContext,
+      ).canPay,
+    );
+  for (const changes of [
+    { history: "unconfirmed" },
+    { history: "confirmed" },
+    { pending: true },
+    { identityVerified: false },
+    { confirmed: false },
+    { inputsVerified: false },
+    { deliveryBytes: 500001 },
+    { wallet: { ...wallet, walletGenesis: "other" } },
+    ...[
+      { tip: 894 },
+      { infoMs: (now - 7201) * 1000 },
+      { bitcoinHash: "bad" },
+      { probeInstance: "bad" },
+    ].map((h) => ({ health: { ...inst, ...h } })),
+  ]) {
+    assert.equal(
+      pay.checkBeforePayment(profile, order(), req, {
+        ...buyerContext,
+        ...changes,
+      }).canPay,
+      false,
+    );
+  }
+});
+test("D-72 D-65 D-70 separate proof readiness, wait, stall and fallback clocks", () => {
+  const o = order();
+  for (const [tip, phase] of [
+    [985, "waitingForProof"],
+    [986, "deliverNow"],
+    [1006, "deliverBeforeLatestSafeMoment"],
+  ]) {
+    const s = pay.progress(o.terms, {
+      minedAt: 980,
+      tip,
+      proofAvailable: tip >= 986,
+      firstMedian: tip === 1006 ? now : undefined,
+      infoMs: now * 1000,
+      median: now,
+    });
+    assert.equal(s.phase, phase);
+    assert.equal(s.latestSafeMoment, tip === 1006 ? now + 3600 : null);
+  }
+  const p = pay.progress(
+    { ...terms, fallback: pay.ABS | BigInt(now + 50) },
+    {
+      minedAt: 1000,
+      tip: 1006,
+      proofAvailable: true,
+      firstMedian: now,
+      infoMs: now * 1000,
+      median: now,
+    },
+  );
+  assert.equal(p.latestSafeMoment, now + 50);
+  assert.throws(() => pay.reclaim(o, "fallback", now + 2591999, {}, 10n));
+  const client = {
+    height: 1006,
+    instance: spv.hash(),
+    outPoint,
+    blockHash: hex(4),
+    createdMs: now * 1000 + 1,
+  };
+  assert.throws(() => pay.reclaim(o, "wait", now + 3600, { client }, 10n));
+  assert.equal(
+    pay.reclaim(o, "wait", now + 3601, { client }, 10n).inputs[0].since,
+    pay.ABS | BigInt(now + 3601),
+  );
+  assert.throws(() =>
+    pay.reclaim(
+      o,
+      "wait",
+      now + 3601,
+      { client: { ...client, height: 1005 } },
+      10n,
+    ),
+  );
+  assert.throws(() =>
+    pay.reclaim(
+      o,
+      "stall",
+      now + 259201,
+      { info: { ...client, instance: hex(6) } },
+      10n,
+    ),
+  );
+});
+test("D-03 CCC recovers seller key from group head and covers extra witnesses", async () => {
+  const inputs = [buyer, seller, seller].map((lock, i) => ({
+    previousOutput: { txHash: hex(i + 1), index: 0 },
+    cellOutput: { lock, capacity: 10000000000n },
+    outputData: "0x",
+  }));
+  const tx = ccc.Transaction.from({
+    inputs,
+    witnesses: ["0x00", "0x", "0x0155", "0x88"],
+  });
+  tx.setWitnessArgs(1, { lock: new Uint8Array(85) });
+  const { message } = await tx.getSignHashInfo(seller, {});
+  const msg = ccc.messageHashBtcEcdsa(
+    "CKB (Bitcoin Layer) transaction: " + message,
+  );
+  const sig = secp256k1.sign(msg, key, { prehash: false, format: "recovered" });
+  const lock = ccc.bytesConcat(
+    "0x5500000010000000550000005500000041000000",
+    [sig[0] + 31],
+    sig.slice(1),
+  );
+  tx.setWitnessArgs(1, { lock });
+  assert.equal(await pay.verifySeller(d, seller, wallet.script, tx, {}), true);
+  assert.equal(
+    await pay.verifySeller(d, seller, "0x0014" + hex(1, 20).slice(2), tx, {}),
+    false,
+  );
+  tx.setWitness(3, "0x89");
+  assert.equal(await pay.verifySeller(d, seller, wallet.script, tx, {}), false);
+});

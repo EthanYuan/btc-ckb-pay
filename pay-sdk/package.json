@@ -1,0 +1,36 @@
+{
+  "name": "@btc-ckb/pay",
+  "private": true,
+  "version": "0.1.0",
+  "license": "MIT",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "test": "npm run build && node --test test/*.mjs && esbuild src/index.ts --bundle --format=esm --platform=browser --outfile=../build/pay-browser.mjs"
+  },
+  "peerDependencies": {
+    "@ckb-ccc/core": "^1.24.0"
+  },
+  "dependencies": {
+    "@ckb-ccc/bitcoin": "file:../build/ccc/packages/bitcoin",
+    "@ckb-ccc/spore": "1.6.17",
+    "@noble/curves": "2.5.0",
+    "@noble/hashes": "2.5.0",
+    "@scure/btc-signer": "2.4.1"
+  },
+  "devDependencies": {
+    "@ckb-ccc/core": "1.24.0",
+    "esbuild": "0.27.3",
+    "prettier": "3.6.2",
+    "typescript": "5.9.3"
+  }
+}
