@@ -95,6 +95,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Recipient chosen at payment time | P2WPKH authorization verified in CKB-VM |
 | Public Spore listings | [Terms, competing purchases and cancellation](docs/design.zh-CN.md#8-公开预签卖单) specified |
 | Public purchase and cancellation proofs | Require the shared spend, buyer authorization and exact asset return in the order lock (O-01 to O-07, O-12, O-13). |
+| Partially signed offers | Rebuild the seller template, sign only the buyer input and identify the actual spend with CCC (O-01, O-03 to O-06, O-09, O-12). |
 
 ## Layout
 

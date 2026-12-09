@@ -8,3 +8,4 @@ export * from "./agreement.js";
 export * from "./swap.js";
 export * from "./recovery.js";
 export * from "./config.js";
+export * from "./public-sale.js";
