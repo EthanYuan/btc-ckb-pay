@@ -78,3 +78,4 @@ Run `make setup` once and `make check` offline.
 | Save the buyer instruction before signing and recover it after restart | `make check` |
 | Read canonical payments, receipt transactions and chain clocks | `make check` |
 | Resolve wallet profiles and earlier SPV deployments | `make check` |
+| Drive direct orders through the public CCC wallet client | `make check` |
