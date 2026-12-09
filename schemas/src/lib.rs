@@ -2,6 +2,7 @@
 #![forbid(unsafe_code)]
 //! Canonical Molecule encoding shared by both CKB locks and the wallet.
 extern crate alloc;
+pub mod listing;
 use alloc::{vec, vec::Vec};
 use bitcoin::{
     hashes::{hash160, Hash},
@@ -254,7 +255,10 @@ impl Proof {
         w
     }
     pub fn decode(raw: &[u8]) -> Result<Self> {
-        let [t, i, o, n, p, a] = fields(raw.strip_prefix(&[0; 4]).ok_or(Error::Encoding)?)?;
+        Self::decode_body(raw.strip_prefix(&[0; 4]).ok_or(Error::Encoding)?)
+    }
+    fn decode_body(raw: &[u8]) -> Result<Self> {
+        let [t, i, o, n, p, a] = fields(raw)?;
         let authorization = if a.is_empty() {
             None
         } else {

@@ -23,6 +23,8 @@ use ckb_testtool::{
 use pay_protocol::*;
 use sha2::{Digest, Sha256};
 
+mod listings;
+
 fn mine(h: &mut bitcoin::block::Header) {
     while h.validate_pow(h.target()).is_err() {
         h.nonce += 1;
@@ -239,6 +241,9 @@ fn run(path: &str, fault: &str) -> Result<u64, String> {
         _ => {}
     }
     let args = if hash { h.encode() } else { order.encode() };
+    let sale = matches!(path, "fill" | "cancel")
+        .then(|| listings::build(path, fault, &cell, &order, &key));
+    let args = sale.as_ref().map_or(args, |a| a.0.clone());
     let script = ctx
         .build_script_with_hash_type(&code, ScriptHashType::Data2, args.into())
         .unwrap();
@@ -249,10 +254,18 @@ fn run(path: &str, fault: &str) -> Result<u64, String> {
     } else {
         proof.encode()
     };
+    let (witness, client, sale_target) = match sale {
+        Some((_, w, c, target)) => (w, c, Some(target)),
+        None => (witness, client, None),
+    };
+    if fault == "timeout" {
+        since = order.fallback;
+    }
     let w = WitnessArgs::new_builder()
         .lock(Some(Bytes::from(witness)).pack())
         .build();
-    let ty = (path != "request" && fault != "duplicate").then(|| plain.clone());
+    let ty =
+        (path != "request" && fault != "duplicate" && fault != "no-type").then(|| plain.clone());
     let data = Bytes::from(vec![8; 701]);
     let cap = 100_000_000_000u64;
     let input = CellOutput::new_builder()
@@ -265,6 +278,8 @@ fn run(path: &str, fault: &str) -> Result<u64, String> {
     ctx.link_cell_with_block(point.clone(), header.hash(), 0);
     let target = if fault == "redirect" {
         lock(9)
+    } else if let Some(t) = sale_target {
+        t
     } else if exits || path == "request" {
         seller
     } else {
