@@ -81,3 +81,4 @@
 | 从公开钱包接口走通直付流程 | `make check` |
 | 构造双边哈希锁和两条链上的退出交易 | `make check` |
 | 关页后恢复双边哈希锁 | `make check` |
+| 用模拟时钟回放 BTC 收款请求 | `make check` |
