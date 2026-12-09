@@ -94,6 +94,7 @@
 | 代交工具 | [按网络配置构造、提交、监看并查询回执](tools/deliver/README.zh-CN.md) |
 | 哈希锁 | 已离线验证 CKB-VM 领取与退款、Bitcoin 签名和[关页恢复](pay-sdk/README.zh-CN.md#不依赖-spv-的-spore-互换) |
 | 付款时选定收件人 | 已在 CKB-VM 核验 P2WPKH 授权 |
+| 公开出售 Spore | 已规定[卖单条款、竞争购买与撤单](docs/design.zh-CN.md#8-公开预签卖单) |
 
 ## 目录
 

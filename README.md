@@ -93,6 +93,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Delivery tool | [Prepare, submit, watch and inspect receipts](tools/deliver/README.md) with a network profile |
 | Hash lock | CKB-VM claim and refund, Bitcoin signatures and [recovery after reopening](pay-sdk/README.md#swap-a-spore-without-spv) tested offline |
 | Recipient chosen at payment time | P2WPKH authorization verified in CKB-VM |
+| Public Spore listings | [Terms, competing purchases and cancellation](docs/design.zh-CN.md#8-公开预签卖单) specified |
 
 ## Layout
 
