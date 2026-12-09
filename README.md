@@ -83,3 +83,4 @@ Run `make setup` once and `make check` offline.
 | Recover both sides of a swap after closing the wallet | `make check` |
 | Replay a Bitcoin payment request with a simulated clock | `make check` |
 | Simulate Spore purchases and expired orders | `make check` |
+| Explain late payments and check each replay in both languages | `make check` |
