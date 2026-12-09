@@ -15,5 +15,4 @@ check:
 	python3 scripts/contracts.py --lint
 	cargo test --locked --offline --workspace
 	npm test --prefix pay-sdk
-	npm run typecheck --prefix apps/web
-	npm test --prefix apps/web
+	$(MAKE) -C apps/web check

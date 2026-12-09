@@ -87,3 +87,4 @@ Run `make setup` once and `make check` offline.
 | Select a network separately from Playground and wallet state | `make check` |
 | Display checkout checks, proof details and reclaim clocks | `make check` |
 | Render the checkout actions and the resulting receipt | `make check` |
+| Run the bilingual checkout and isolate Playground scenarios | `make check` |

@@ -2263,3 +2263,261 @@ dialog:has(#consent) {
     font-size: 12px;
   }
 }
+/* Shared navigation and the unconfigured testnet. */
+a.navlink,
+a.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+.mode {
+  color: var(--accent-strong);
+  gap: 5px;
+}
+.mode .dot {
+  background: currentColor;
+}
+.mode:hover {
+  color: var(--accent-strong);
+}
+.loading {
+  text-align: center;
+  padding: 15vh 10px;
+  color: var(--muted);
+}
+.network .gallery {
+  min-height: min(72vh, 780px);
+}
+.network-art {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.network h1 {
+  margin: 18px 0 16px;
+  font-size: clamp(32px, 3.7vw, 53px);
+  line-height: 1.2;
+  letter-spacing: -0.035em;
+}
+.network .lead {
+  font-size: 16px;
+  line-height: 1.8;
+  max-width: 40ch;
+}
+.network-note {
+  border-top: 1px solid var(--border);
+  margin: 27px 0 23px;
+  padding-top: 20px;
+  color: var(--soft);
+  font-size: 14px;
+  display: flex;
+  align-items: start;
+  gap: 11px;
+  line-height: 1.65;
+}
+.network-note svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+.network .hint {
+  justify-content: center;
+}
+.floating {
+  animation: float-coin 6s ease-in-out infinite alternate;
+}
+@keyframes float-coin {
+  from {
+    transform: translateY(-6px);
+  }
+  to {
+    transform: translateY(6px);
+  }
+}
+.practice-actions {
+  display: flex;
+  gap: 15px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-top: 14px;
+}
+.practice-actions .small-action {
+  color: var(--muted);
+  font-size: 12px;
+}
+.practice-actions .small-action:hover {
+  color: var(--txt);
+}
+.risk-title {
+  margin-top: 9px;
+}
+.rulelist summary {
+  cursor: pointer;
+}
+.rulelist details {
+  min-width: 0;
+}
+.rulelist details p {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 6px;
+  overflow-wrap: anywhere;
+}
+.rulelist li:has(details[open]) {
+  align-items: baseline;
+}
+.sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+.dock-inner .play {
+  color: var(--green);
+}
+.modalbody .secondary + a.primary {
+  margin-top: 12px;
+}
+@media (max-width: 730px) {
+  .network .gallery {
+    justify-content: center;
+    min-height: 0;
+    gap: 6px;
+  }
+  .network .content {
+    width: 100%;
+  }
+  .network-art {
+    width: min(100%, 35dvh);
+  }
+  .network h1 {
+    margin: 10px 0;
+  }
+  .network .lead {
+    font-size: 14px;
+  }
+  .network-note {
+    margin: 16px 0;
+    padding-top: 14px;
+  }
+  .dock-inner .inline {
+    gap: 4px;
+  }
+  .dock-inner .softbtn,
+  .dock-inner .iconbtn {
+    width: 31px;
+    min-width: 0;
+    padding: 5px;
+  }
+  .dock-inner .pick {
+    flex: none;
+  }
+  .dock-copy b {
+    font-size: 12px;
+  }
+  .dock-inner .pick span {
+    display: none;
+  }
+}
+@media (max-width: 380px) {
+  .tools .stage-note.mode {
+    gap: 3px;
+    max-width: 105px;
+  }
+  .practice-actions {
+    gap: 8px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .floating {
+    animation: none;
+  }
+}
+.network-select,
+.order-network button,
+.order-network input {
+  font: inherit;
+  color: var(--txt);
+  background: var(--panel);
+  border: 1px solid var(--edge);
+  padding: 0.55em 0.8em;
+  border-radius: 0.65em;
+  min-width: 0;
+  max-width: 100%;
+}
+.network-select {
+  font-size: 13px;
+}
+.order-network {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: var(--soft);
+  font-size: 14px;
+}
+.order-network .tip {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+.order-network fieldset,
+.order-network label {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+  border: 0;
+  padding: 0;
+}
+.order-network pre {
+  white-space: pre-wrap;
+  font: 12px var(--mono);
+}
+.order-network button,
+.order-network summary {
+  cursor: pointer;
+  color: var(--accent-strong);
+}
+.order-network button:disabled {
+  cursor: wait;
+  opacity: 0.55;
+}
+@media (max-width: 560px) {
+  .network-select {
+    font-size: 11px;
+    padding: 0.4em;
+    max-width: 98px;
+  }
+}
+
+.order-network .tip button {
+  flex: none;
+  white-space: nowrap;
+}
+.order-network input[type='checkbox'] {
+  display: inline-block;
+  width: auto;
+  margin-right: 8px;
+}
+.order-network fieldset {
+  min-width: 0;
+}
+@media (max-width: 560px) {
+  nav:has(.network-select) {
+    position: relative;
+  }
+  .tools .network-select {
+    position: absolute;
+    right: 5vw;
+    bottom: 8px;
+    max-width: 31vw;
+  }
+  .order-network .tip {
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+  }
+}
