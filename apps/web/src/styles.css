@@ -2521,3 +2521,43 @@ a.primary {
     font-size: 12px;
   }
 }
+
+.questions-trigger {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.questions-trigger:hover,
+.pay-questions summary:hover { color: var(--accent-strong); }
+.questions-short { display: none; }
+.pay-questions .modalbody { display: block; }
+.pay-questions section + section { margin-top: 20px; }
+.pay-questions h3 { color: var(--muted); font-size: 13px; margin: 0 0 5px; }
+.pay-questions details { border-bottom: 1px solid var(--border); }
+.pay-questions summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  padding-block: 8px;
+  cursor: pointer;
+  list-style: none;
+  font-weight: 600;
+}
+.pay-questions summary::-webkit-details-marker { display: none; }
+.pay-questions summary svg { flex: none; }
+.pay-questions details[open] summary svg { transform: rotate(180deg); }
+.pay-questions details p { margin: 0 0 14px; color: var(--muted); line-height: 1.65; }
+@media (max-width: 560px) {
+  .questions-trigger { min-height: 30px; padding: 4px 6px; font-size: 12px; }
+  .questions-full { display: none; }
+  .questions-short { display: inline; }
+}

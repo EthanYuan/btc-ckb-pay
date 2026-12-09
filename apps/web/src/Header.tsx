@@ -1,5 +1,6 @@
 import { useState, type Dispatch, type SetStateAction } from 'react';
 import { routeLink, translate, type Route, type View } from './mode';
+import { PayQuestions } from './PayQuestions';
 import { Brand, Icon, Modal } from './ui';
 
 export type Navigation = { route: Route; setRoute: Dispatch<SetStateAction<Route>> };
@@ -9,7 +10,7 @@ type Props = Navigation & {
   practice?: { replays: () => void; reset: () => void; pause: () => void };
 };
 export function Header({ route, setRoute, onView, activeView = route.view, practice }: Props) {
-  const [menu, open] = useState(false);
+  const [menu, open] = useState<'practice' | 'questions' | null>(null);
   const t = translate(route.lang);
   const testnet = routeLink({ ...route, mode: 'testnet' });
   return (
@@ -37,7 +38,7 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
                 className="stage-note mode"
                 onClick={() => {
                   practice.pause();
-                  open(true);
+                  open('practice');
                 }}
                 aria-haspopup="dialog"
               >
@@ -72,6 +73,19 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
               </a>
             </>
           )}
+          <button
+            type="button"
+            className="questions-trigger"
+            aria-label={t('玩法问答', 'Q&A')}
+            aria-haspopup="dialog"
+            onClick={() => {
+              practice?.pause();
+              open('questions');
+            }}
+          >
+            <span className="questions-full">{t('玩法问答', 'Q&A')}</span>
+            <span className="questions-short" aria-hidden="true">{t('问答', 'Q&A')}</span>
+          </button>
           <span className="sep" />
           <button
             className="iconbtn language"
@@ -89,8 +103,9 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
           </button>
         </div>
       </nav>
-      {menu && practice && (
-        <Modal title={t('练习场', 'Playground')} closeLabel={t('关闭', 'Close')} close={() => open(false)}>
+      {menu === 'questions' && <PayQuestions lang={route.lang} close={() => open(null)} />}
+      {menu === 'practice' && practice && (
+        <Modal title={t('练习场', 'Playground')} closeLabel={t('关闭', 'Close')} close={() => open(null)}>
           <p className="intro">
             {t(
               '这里用模拟订单练习，不连接钱包或区块链。重置、刷新或退出会清空本次练习。',
@@ -101,7 +116,7 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
             className="secondary"
             onClick={() => {
               practice.reset();
-              open(false);
+              open(null);
             }}
           >
             <Icon name="replay" />

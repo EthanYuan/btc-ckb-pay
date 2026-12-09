@@ -111,6 +111,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Network listing controls | Inspect a known order, check an independent quote, preview signing and submit a proof on supported testnets (O-08 to O-10, O-14). |
 | Concurrent purchase regression | Settle each of three conflicting signed spends, then replace the index response and check the committed receipt (O-12, O-14). |
 | Public sale guide | Document the deployment flag, wallet compatibility limits, required independent checks and recovery (O-08 to O-11). |
+| Payment Q&A | Open Q&A in the header in Playground or on a network to check recipients, delivery, receipts and competing public purchases. |
 
 ## Layout
 
