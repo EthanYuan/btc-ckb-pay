@@ -4,18 +4,18 @@ This repository is the payment protocol: two locks and an SDK that let wallets, 
 
 ## Boundaries
 
-- **Depend on `btc-ckb-kit` only.** Verifying Bitcoin transactions, checking commitments and checking outputs by position all come from the kit. Do not write a second copy here. If the kit lacks something, add a slice to the kit first.
-- **No dependency on `btc-mining-pool-race`, and none the other way.** Anything both need goes into the kit.
+- Use the pinned ckb-bitcoin-spv verification crates for Rust and @ckb-ccc/bitcoin for browser and Node clients. Keep Bitcoin parsing, proofs and commitments in those dependencies. Pin both revisions in `scripts/dependencies.sh`.
+- **No dependency on `btc-mining-pool-race`, and none the other way.**
 - **The SDK does not depend on the demo page.** The demo page calls only the SDK's public interface, so another application can do everything the demo does.
 - **A deployed lock is not changed in place.** Each deployment gets its own entry in the deployment info, and the SDK must still recognise orders made under earlier ones so they can be delivered or reclaimed.
 - **Networks, lock addresses and the SPV instance come from the deployment info, never from constants in code.** SPV instances do get replaced.
-- **The SDK language is not decided.** Its users are wallet and marketplace front ends. Do not assume TypeScript or Rust; ask the owner when the work starts.
+- Use TypeScript and CCC for the SDK and web client. Keep contracts in Rust. The optional delivery command is Rust.
 - **Test wallet private keys are never committed.**
 
 ## How to work
 
 1. **One slice at a time.** Write the tests first, name them after the rule or case IDs in the design docs, then write the implementation.
-2. **Done means `make check` is green.** It uses fixtures only and never touches the network. The first slice introduces this command; it does not exist yet. Checks that need testnet go under `make e2e` and are run by hand at milestones.
+2. **Done means `make check` is green.** It uses fixtures only and never touches the network. It currently checks the web app. Checks that need testnet go under `make e2e` and are run by hand at milestones.
 3. **A slice lands on main as one commit.** Work on a short-lived branch. The commit message says what is now possible and which rule IDs are covered. Refactors, toolchain changes and doc fixes get their own commits, never mixed with a feature.
 4. **Update progress in the same commit.** Update the progress table in both READMEs, and tick the slice in your local `PLAN.md`.
 5. **Negative tests must prove they can fail.** Every rule that guards funds has at least one negative test. Before committing, remove the rule temporarily, confirm the test turns red, then restore it.
@@ -38,7 +38,7 @@ This repository is the payment protocol: two locks and an SDK that let wallets, 
 
 ## Toolchain
 
-The actual commands go here once the first slice wires them up. The contract build notes are the same as the kit's; see AGENTS.md in `btc-ckb-kit`.
+Run `make setup` from the root once, then `make preflight` offline. Use Rust 1.100.0 from `rust-toolchain.toml`, rustfmt, Clippy, clang, Python 3.11+, GNU Make, Node 22.12+ and the `riscv64imac-unknown-none-elf` target.
 
 - Contract tests use ckb-testtool. Bitcoin-side fixtures come from real blocks.
 
@@ -47,6 +47,6 @@ The actual commands go here once the first slice wires them up. The contract bui
 Rules and test cases come from the design docs, written in Chinese:
 
 - [docs/design.zh-CN.md](docs/design.zh-CN.md), 《原生 BTC 付款与购买 Spore PoC 详细设计》 (detailed design): order terms, the rules for each transaction, client checks, the case tables. Rule IDs look like 检-4, 卖-1, 取-1, 交-7; case IDs look like D-55
-- [The kit's design doc](https://github.com/EthanYuan/btc-ckb-kit/blob/main/docs/design.zh-CN.md), an excerpt of 《PoC 工作分解与共用设计》 (work breakdown and shared design): sections 4 and 5, how SPV is used and the commitment format
+- [BTCC specification and vectors](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification).
 
 Not in any repository: 《原生 BTC 付款与购买 Spore PoC 概要设计》 (outline design; the README covers the same ground) and 《PoC 交付物与仓库拆分》 (deliverables and repository split), with the module table for the payment protocol and the delivery paths in section 6. Their location on the owner's machine is in `AGENTS.local.md`, which is not committed. If you cannot read them, ask the owner.

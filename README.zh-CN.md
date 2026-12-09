@@ -8,7 +8,7 @@
 
 买家把 BTC 直接付给卖家。没有跨链，没有包装资产，中间也没有人托管这笔钱。CKB 上的一把 lock 核对这笔付款的 SPV 证明，然后把资产交给买家。证明任何人都可以提交，卖家不用再签名。
 
-> **状态：PoC，只用于测试网，还没有代码。**
+> **PoC。** 练习场使用模拟订单。网络模式可读取两条链，尚未登记 Pay 部署。
 
 ## 用来做什么
 
@@ -19,7 +19,7 @@
 3. **用 BTC 买 Spore。**
 4. **通过哈希锁互换，不用 SPV。** 对方不配合时，任何一方都能退出。
 
-这个仓库交付两把 lock 和一套 SDK，供钱包、市场和应用集成。它只带一个演示页，SDK 不依赖演示页。
+钱包和市场可独立使用两把 Rust lock 和 [TypeScript SDK](pay-sdk/README.zh-CN.md)。Pay with Bitcoin 在网络模式调用公开接口，练习场单独加载内存客户端。
 
 ## 一笔直付怎么进行
 
@@ -62,31 +62,58 @@
 
 详细设计见 [docs/design.zh-CN.md](docs/design.zh-CN.md)：订单条款、逐笔交易的规则、付款前的客户端检查，以及用例表。目前只有中文稿，英文版等规则稳定以后再出。
 
-## 当前分支可验证的功能
+## 体验 Pay with Bitcoin
 
-首次执行 `make setup`，随后执行 `make check` 离线验收。
+使用 Node.js 22.12 或更高版本和 npm。在仓库根目录依次执行 `make setup-js`、`npm run dev --prefix apps/web`，打开终端显示的地址。点击「练习场」即可模拟购买 Spore 或结清收款请求，也可在地址后加 `?mode=playground&lang=zh-CN` 直接进入。默认的测试网页面尚未配置部署信息，连接不可用时不会切换成模拟订单。
 
-| 功能 | 检查 |
-|---|---|
-| 编码订单条款和证明见证 | `make check` |
-| 固定收件人交付和卖家到期取回 | `make check` |
-| 核验付款时指定的收件人 | `make check` |
-| 哈希锁领取和到期退款 | `make check` |
-| 独立核验付款并代交交付证明 | `make check` |
-| 付款前检查订单、商品和取回时限 | `make check` |
-| 构造付款和交付交易 | `make check` |
-| 付款前保存买家授权并在重启后恢复 | `make check` |
-| 按链上记录核对回执和时间 | `make check` |
-| 独立选择钱包网络与历史部署 | `make check` |
-| 从公开钱包接口走通直付流程 | `make check` |
-| 构造双边哈希锁和两条链上的退出交易 | `make check` |
-| 关页后恢复双边哈希锁 | `make check` |
-| 用模拟时钟回放 BTC 收款请求 | `make check` |
-| 模拟购买作品和卖家到期取回 | `make check` |
-| 解释迟付与四组双语回放 | `make check` |
-| 分离网络、练习场与钱包状态 | `make check` |
-| 展示付款前检查、证明与取回时限 | `make check` |
-| 展示付款操作和交付回执 | `make check` |
-| 打通双语练习场与独立网络入口 | `make check` |
-| 连接钱包、网络订单与链上回执 | `make check` |
-| 在浏览器中导入备份继续双边交换 | `make check` |
+默认使用 Testnet3，顶部可切换 Testnet4 或只读主网。部署后的测试网通过 UniSat 接入 CKB 和 BTC。签名前核对金额、收款脚本、买家授权、各项时限和手续费。Spore 互换面板需要恢复包和独立核实的协议摘要，私钥只保留在页面内存中，请妥善保管原文件。具名钱包、真实 Spore type 和取证服务轮换需在部署后联调。
+
+「场景回放」提供 4 个场景、22 个步骤，包含卖家取回和付款晚到。退出回放后可继续原来的练习。回放链接会记录当前步骤，例如 `?mode=playground&lang=zh-CN&replay=direct-payment&step=waiting-for-proof`。重置、刷新或退出练习场会清空练习进度。练习场不调用钱包或广播交易，配图、链上数据、地址和导出的收款指令均为示例。
+
+
+在 `apps/web` 里运行 `make check` 可单独检查网页。
+
+## 构建并验证两把 lock
+
+使用 `rust-toolchain.toml` 固定的 Rust 1.100.0、rustfmt、Clippy、RISC-V 目标、Python 3.11+、clang、GNU Make 和 Node.js 22.12+。首次执行 `make setup`。如本地已有两份指定提交，可先执行 `bash scripts/dependencies.sh /path/to/spv /path/to/ccc`。`make preflight` 离线检查合约、SDK、网页和配置，将 RISC-V 二进制、CKB 代码哈希及代码 Cell 最低容量写入 `build/preflight-testnet/`。如需生成 ckb-cli 部署配置，将部署人的 20 字节公开 secp lock args 传给 `python3 scripts/preflight.py --lock-args PUBLIC_LOCK_ARGS`，进入上述目录核对。以上命令均不签名、不部署。部署后再登记已核实的链上 outpoint 和 SPV 实例。
+
+同一次检查也会生成 `build/preflight-testnet4/`。传入 `--network testnet4` 可选择该配置。`make e2e` 只读核对两条链。
+
+两把 lock 的手续费硬上限均为 100,000,000 shannon。版本字节为 0。联合类型第一项放付款证明或带长度的秘密，第二项放空 Molecule 表。CKB 区块时间以毫秒计，计算最早绝对 since 时先向上取整到秒，再加等待时间。
+
+## 进度
+
+| 里程碑 | 状态 |
+| --- | --- |
+| 订单 lock：一张收款请求和它的回执 | SPV 交货和三条取回路径已在 CKB-VM 验证 |
+| 买 CKB，买 Spore | 已在 CKB-VM 验证收件人、容量、type 与 data |
+| [公开接口示例](pay-sdk/test/flow.mjs) | 离线串联收款请求、购买并花出第一笔 CKB、购买 Spore 和付款时指定收件人 |
+| [TypeScript SDK](pay-sdk/README.zh-CN.md) | 已离线验证 CCC 签名、付款检查、恢复、交货与回执查询 |
+| Pay with Bitcoin 网页 | 作品订单、收款请求、钱包核对、回执、取回、互换恢复和独立练习场回放 |
+| 切换网络 | Testnet3、Testnet4、Mainnet 分别[配置清单与节点](tools/deliver/README.zh-CN.md)，均未登记 Pay 部署 |
+| 代交工具 | [按网络配置构造、提交、监看并查询回执](tools/deliver/README.zh-CN.md) |
+| 哈希锁 | 已离线验证 CKB-VM 领取与退款、Bitcoin 签名和[关页恢复](pay-sdk/README.zh-CN.md#不依赖-spv-的-spore-互换) |
+| 付款时选定收件人 | 已在 CKB-VM 核验 P2WPKH 授权 |
+
+## 目录
+
+```txt
+contracts/pay-order-lock/   订单 lock：凭付款证明交货，到期取回
+contracts/htlc-lock/        哈希锁
+schemas/                    订单条款、付款证明、哈希锁条款
+pay-sdk/                    供 CCC 钱包和市场使用的 TypeScript SDK
+tools/deliver/              监看订单，替买家提交交货
+apps/web/                   Pay with Bitcoin 的网络和练习场客户端
+deployments/                部署信息：网络、lock 的地址、SPV 实例
+docs/                       订单条款、交易结构、付款前检查
+```
+
+## 依赖
+
+- [准备脚本](scripts/dependencies.sh)固定了贡献 fork 中的 [Rust 验证库和向量](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/fd8ba4257020306c6bae466b0748bd1e42325de0/verification)及 [CCC Bitcoin 包](https://github.com/Chengxing-Alter-Ego/ccc/tree/28fac9297c862645996d7db9d7d90fe388b0c49a/packages/bitcoin)，构建前逐字节比对两份 BTCC 测试向量。
+- Spore 合约和 OmniLock，都已部署在 CKB 上。
+- CKB 上已部署的 SPV 实例，和它的取证服务。哈希锁不需要它。
+
+## 许可证
+
+[MIT](LICENSE)

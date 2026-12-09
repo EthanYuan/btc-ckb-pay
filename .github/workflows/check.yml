@@ -17,4 +17,4 @@ jobs:
           node-version: 22
       - run: rustup toolchain install --no-self-update
       - run: make setup
-      - run: make check
+      - run: make preflight
