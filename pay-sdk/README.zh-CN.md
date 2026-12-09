@@ -41,3 +41,18 @@ if (approved) {
 2. 买家用普通钱包按 `fundingRequest` 指定的金额和 P2WSH 地址付款。用两个客户端调用 `reopenSwap`，按脚本定位，核对替换，遇到多个匹配项时提示核对。若 `backupChanged` 为真，重新导出。每次操作都重新读链和调用 `clocks`。卖家在两小时内核对锁款，确认距 CKB 退款至少还有三小时，依次调用 `sporeDeposit`、`fundAndSign` 和 `submit`。
 3. 买家等 24 个 CKB 确认。按本机时钟和 CKB 最新区块时间中较晚的一个，`claimSpore` 在 CKB 退款前一小时停止发起领取。它在交出 witness 之前持久记下秘密可能已公开，涵盖 RPC 预执行。卖家可把交易池中的领取交易 ID 交给 `observeClaim`，或将交易直接交给 `observeSecret`。接入方从钱包、交易对手或节点取得待确认交易或 ID。已上链的领取可在重新打开时找到。卖家立即保存已核验的秘密，用 `bitcoinSpend` 和 `broadcastBitcoin` 领取 BTC，必要时提高手续费重建交易。
 4. CKB 中位时间达到约定后八小时，用 `refundSpore` 取回作品。Bitcoin 中位时间严格超过约定后十六小时，买家用自己的恢复包调用 `bitcoinSpend` 退款。两条链分别判断谁实际领走了资产。即使 CKB 领取交易消失，秘密也可能已公开，双方可能争抢 BTC。各设备都要保留提示。本机调用 `loadBundle`，换设备时凭约定的摘要调用 `importBundle`。旧包没有公开记录时显示未知。本机记录连续也只能说明本机未广播。
+
+## 公开出售 Spore
+
+不同买家的购买交易和卖家的撤单交易都要花同一枚专用 Bitcoin 输出。在同一条 Bitcoin 主链上，最多只有一笔能确认。先进入交易池的买家仍可能未成交。单独给卖家转账不受这条规则保护。
+
+**部署。** 为支持公开卖单证明分支的订单 lock 登记新的代码哈希，在可信测试网清单的部署对象中，和 `order`、`spv`、`omni`、`spore` 并列设置 `"publicSales": true`。旧部署放在 `previous`，保留原能力标记。每个实例的取证端点分别写入本地网络配置。旧合约不能开启此标记。仓库中的清单保持未配置。公开卖单支持 Testnet3 和 Testnet4，主网页面只读。
+
+1. **预留并锁单。** 卖家选择与自己的 Bitcoin OmniLock 对应的原生 P2WPKH 输出，核对没有关联资产，在钱包中排除其他订单、自动选币和合并。SDK 的预留记录只对共用同一存储的调用者有效。确认钱包支持在输入金额暂时小于输出金额的未完成 PSBT 上，以 `SINGLE | ANYONECANPAY` 签输入 0。确认后才设置 `dedicated` 和 `supportsPartialSigning`。调用 `createListing(session, draft)`，保存返回的 CKB 出点。若提交回包丢失，先核对已记录的 CKB 交易，不能直接复用这枚 BTC 输出。
+2. **发布。** 等订单达到配置的 CKB 确认数，至少 24 个。调用 `signListing(session, point)`，分享报价 JSON 和出点。以专用输出 10,000 聪、净价 200,000 聪为例，对应的输出 0 必须付卖家 210,000 聪。卖家只签输入 0。钱包可能拒签，此时不能改用普通转账。
+3. **购买或撤单。** 购买时提交独立核对的净价、卖家 lock 哈希、Spore ID、内容哈希、预签报价、一枚原生 P2WPKH 出资输出、矿工费和持久存储。找零和作品归同一个 Bitcoin 身份。撤单需要卖家钱包，只花专用输出，扣费后退回原钱包。调用 `reviewListing(session, intent)` 展示出点、净支出、矿工费、找零或退回金额及收件人。用户确认后调用 `executeListing(session, intent, review.reviewId)`，钱包只用 SIGHASH_ALL 签自己的输入。已保存的花费会阻止再次发起。广播回包丢失时用 `savedListing(profile, point, storage)` 核对原始交易。
+4. **恢复和结算。** 重新打开后调用 `listingProgress(profile, client, btc, point)`。替换交易会改变 txid，只认最终确认的实际花费。进入 `ready` 后调用 `prepareListingSettlement(profile, client, btc, point, feeShannons)` 取证，把组好的 CKB 交易交给 `submit`。任何人均可通过 TypeScript SDK 或网络页提交证明。可选的 Rust 命令只处理直付。等状态变为 `delivered` 或 `returned` 后核对回执。取证服务中断时保留记录，恢复后重试取证，不要重复付款。
+
+**限制。** 超时和服务停更都不能解锁作品。如果专用输出被误花，或买家付足金额却写错交易格式，作品可能长期锁定。已经确认的 BTC 付款不会自动退回。链重组仍可能改变付款结果或使原订单引用失效。真实钱包签名兼容性、部署后的 Spore type 和在线取证交付仍需在测试网验证。
+
+可直接查看[卖家流程](test/support/offer.mjs)、[购买与撤单](test/support/execution.mjs)及[三笔交易竞争](test/support/competition.mjs)。在仓库根目录运行 `make check` 可以复测 SDK 到 CKB-VM 的交叉验证。该测试使用本地区块头和替代的 CKB type 脚本。

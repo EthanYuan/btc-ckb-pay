@@ -12,12 +12,13 @@ The buyer sends BTC straight to the seller. Nothing is bridged or wrapped, and n
 
 ## What it is for
 
-Four uses, each of which works on its own:
+The five uses work independently.
 
 1. **Get paid in BTC as a CKB user.** Create a payment request on CKB. Once the payer has sent the BTC, the CKB transaction that consumes the request with the proof is the receipt.
 2. **Buy CKB with BTC.** The buyer needs no CKB beforehand: someone else submits the delivery, and the fee comes out of the order cell.
 3. **Buy a Spore with BTC.**
 4. **Swap through a hash lock, without SPV.** Either side can back out when the other stalls.
+5. **Sell a Spore to the public.** Each purchase and the cancellation spend the same dedicated Bitcoin output. Only the confirmed spend can release the artwork.
 
 Wallets and marketplaces use the two Rust locks and [TypeScript SDK](pay-sdk/README.md). Pay with Bitcoin uses its public API. Playground loads a separate in-memory client.
 
@@ -50,6 +51,12 @@ One sale takes one Bitcoin transaction and two CKB transactions.
 | Can the BTC be refunded | No | After the deadline the buyer can send a refund. A seller who knows the secret can still claim until that refund confirms, and whichever confirms first decides who gets the BTC |
 
 A third option, used only when needed: the buyer chooses the recipient at payment time by signing it into the Bitcoin transaction, and the order lock verifies that signature.
+
+## Public listings
+
+In Playground choose **Artwork → Public listing**. Submit two competing purchases and a cancellation, then choose which one confirms. Submit proof to see the artwork move. This simulation needs no wallet.
+
+On a supported testnet, the seller reserves a P2WPKH output and signs a partial quote after locking the Spore. The buyer verifies the asset, price and seller independently. With a 10,000 sat listing coin and a net price of 200,000 sats, the seller receives 210,000 sats. A cancellation must spend the same coin back to its owner. Both outcomes require proof. An unrecognized spend can leave the artwork locked indefinitely. There is no timeout refund. See the [wallet requirements, SDK calls and recovery steps](pay-sdk/README.md#public-spore-listings).
 
 ## Limits you should know
 
@@ -103,6 +110,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Public listing practice | Simulate both buyers and a cancellation in any order. Confirm one spend and submit its proof without a wallet (O-12, O-14). |
 | Network listing controls | Inspect a known order, check an independent quote, preview signing and submit a proof on supported testnets (O-08 to O-10, O-14). |
 | Concurrent purchase regression | Settle each of three conflicting signed spends, then replace the index response and check the committed receipt (O-12, O-14). |
+| Public sale guide | Document the deployment flag, wallet compatibility limits, required independent checks and recovery (O-08 to O-11). |
 
 ## Layout
 
