@@ -575,3 +575,40 @@ test("D-48 D-52 script history ignores a bad payment, checks later pages and fai
     /offline/,
   );
 });
+test("D-02 D-50 receipts follow the canonical spend of the exact outpoint", async () => {
+  const o = order(),
+    tx = pay.reclaim(o, "fallback", now + 2592000, {}, 0n);
+  const c = {
+    async *findTransactionsByLock() {
+      yield { txHash: tx.hash(), isInput: true };
+    },
+    getTransactionNoCache: async () => ({
+      transaction: tx,
+      status: "committed",
+      blockHash: hex(4),
+      blockNumber: 100n,
+    }),
+    getHeaderByNumberNoCache: async () => ({ hash: hex(4) }),
+  };
+  assert.equal((await pay.receipt(c, o)).result, "reclaimed");
+  assert.equal(
+    await pay.receipt(c, {
+      ...o,
+      cell: ccc.Cell.from({
+        ...o.cell,
+        outPoint: { txHash: hex(5), index: 0 },
+      }),
+    }),
+    undefined,
+  );
+  c.getHeaderByNumberNoCache = async () => ({ hash: hex(5) });
+  await assert.rejects(pay.receipt(c, o), /canonical/);
+});
+test("D-65 D-70 prior 37 timestamps give the median, not the timestamp of the new client", async () => {
+  const c = {
+    getHeaderByNumberNoCache: async (n) => ({ timestamp: 1000n * n }),
+  };
+  assert.equal(await pay.ckbMedian(c, 50n), 31);
+  c.getHeaderByNumberNoCache = async () => undefined;
+  await assert.rejects(pay.ckbMedian(c, 50n));
+});

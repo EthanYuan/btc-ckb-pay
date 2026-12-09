@@ -76,3 +76,4 @@ Run `make setup` once and `make check` offline.
 | Check the order, goods and reclaim clocks before payment | `make check` |
 | Prepare Bitcoin payments and derive CKB delivery outputs | `make check` |
 | Save the buyer instruction before signing and recover it after restart | `make check` |
+| Read canonical payments, receipt transactions and chain clocks | `make check` |
