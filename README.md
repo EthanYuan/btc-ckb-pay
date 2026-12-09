@@ -62,37 +62,10 @@ A third option, used only when needed: the buyer chooses the recipient at paymen
 
 The detailed design is in [docs/design.zh-CN.md](docs/design.zh-CN.md): order terms, the rules for each transaction, the checks a client runs before paying, and the test cases. It is in Chinese for now; an English version will follow once the rules settle.
 
-## Progress
+## Checks available in this branch
 
-| Milestone | Status |
-| --- | --- |
-| Order lock: a payment request and its receipt | Not started |
-| Buy CKB, buy a Spore | Not started |
-| Delivery tool and demo page | Not started |
-| Hash lock | Not started |
-| Recipient chosen at payment time | As needed |
+Run `make setup` once and `make check` offline.
 
-## Planned layout
-
-Directories appear with the first code that needs them. None exist yet.
-
-```txt
-contracts/pay-order-lock/   Order lock: deliver against a payment proof, reclaim after the deadline
-contracts/htlc-lock/        Hash lock
-schemas/                    Order terms, payment proof, hash lock terms
-pay-sdk/                    SDK; its language is decided when work starts
-tools/deliver/              Watches orders and submits delivery for the buyer
-examples/demo/              Demo page
-deployments/                Deployment info: networks, lock addresses, SPV instance
-docs/                       Order terms, transaction layouts, checks before paying
-```
-
-## Dependencies
-
-- [`btc-ckb-kit`](https://github.com/EthanYuan/btc-ckb-kit): the shared kit that lets a CKB contract verify Bitcoin transactions.
-- The Spore contract and OmniLock, both already deployed on CKB.
-- An SPV instance deployed on CKB, and its proof service. The hash lock does not need it.
-
-## License
-
-[MIT](LICENSE)
+| Change | Check |
+|---|---|
+| Encode order terms and proof witnesses | `make check` |

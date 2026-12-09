@@ -62,37 +62,10 @@
 
 详细设计见 [docs/design.zh-CN.md](docs/design.zh-CN.md)：订单条款、逐笔交易的规则、付款前的客户端检查，以及用例表。目前只有中文稿，英文版等规则稳定以后再出。
 
-## 进度
+## 当前分支可验证的功能
 
-| 里程碑 | 状态 |
-| --- | --- |
-| 订单 lock：一张收款请求和它的回执 | 未开始 |
-| 买 CKB，买 Spore | 未开始 |
-| 代交工具和演示页 | 未开始 |
-| 哈希锁 | 未开始 |
-| 付款时选定收件人 | 按需 |
+首次执行 `make setup`，随后执行 `make check` 离线验收。
 
-## 计划中的目录
-
-目录随第一份代码出现，现在还没有。
-
-```txt
-contracts/pay-order-lock/   订单 lock：凭付款证明交货，到期取回
-contracts/htlc-lock/        哈希锁
-schemas/                    订单条款、付款证明、哈希锁条款
-pay-sdk/                    SDK，语言到开工时定
-tools/deliver/              监看订单，替买家提交交货
-examples/demo/              演示页
-deployments/                部署信息：网络、lock 的地址、SPV 实例
-docs/                       订单条款、交易结构、付款前检查
-```
-
-## 依赖
-
-- [`btc-ckb-kit`](https://github.com/EthanYuan/btc-ckb-kit)：让 CKB 合约核实 Bitcoin 交易的共用工具箱。
-- Spore 合约和 OmniLock，都已部署在 CKB 上。
-- CKB 上已部署的 SPV 实例，和它的取证服务。哈希锁不需要它。
-
-## 许可证
-
-[MIT](LICENSE)
+| 功能 | 检查 |
+|---|---|
+| 编码订单条款和证明见证 | `make check` |

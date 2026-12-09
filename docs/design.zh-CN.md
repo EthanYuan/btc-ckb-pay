@@ -5,7 +5,7 @@
 > 依据设计稿 v0.18（2026-12-01）整理，个别段落与原稿不同。依赖探针结果的参数标为「待定」。
 > 文中引用的其他文档：专题《PoC 工作分解与共用设计》的第 3、4、5、8 节见 [btc-ckb-kit 的设计稿](https://github.com/EthanYuan/btc-ckb-kit/blob/main/docs/design.zh-CN.md)；它的第 6、7、9 节、概要设计和《PoC 探针记录》没有随仓库公开，引用处保留原文。
 
-**两把 lock 覆盖三条路线。** 直付用一把订单 lock：作品锁在它下面，凭一笔满足条款的 Bitcoin 付款证明交给约定收件人，到期退回卖家。把同一把 lock 套在普通 Cell 上就是「收款请求」，BTC Permit 是它多开的一种模式。双边哈希锁用另一把更简单的 lock，只验秘密和时间。两把 lock 对作品的约束相同：输出必须保持同一个 type 和 data，只改变 lock。
+**两把 lock 覆盖三条路线。** 直付用一把订单 lock：作品锁在它下面，凭一笔满足条款的 Bitcoin 付款证明交给约定收件人，到期退回卖家。把同一把 lock 套在普通 Cell 上就是「收款请求」，买家也可以在付款时指定收件人。双边哈希锁用另一把更简单的 lock，只验秘密和时间。两把 lock 对作品的约束相同：输出必须保持同一个 type 和 data，只改变 lock。
 
 本稿按概要设计的子任务顺序展开。SPV 验证规则和承诺格式引用[专题《PoC 工作分解与共用设计》](https://github.com/EthanYuan/btc-ckb-kit/blob/main/docs/design.zh-CN.md)第 4、5 节。示例仍是卖家 S 以 20 万聪把 17 号 Spore 卖给甲。
 
@@ -69,7 +69,7 @@ table PayProof {
     pay_vout:  Uint32,      // 付给卖家的输出序号
     auth_vin:  Uint32,      // 付款人输入的序号；不限付款人时忽略
     prev_tx:   BytesOpt,    // 该输入所花输出的前序交易，去掉 witness
-    permit:    PermitOpt,   // 仅 mode 1
+    buyer_authorization: BuyerAuthorizationOpt,   // 仅 mode 1
 }
 
 union OrderWitness { PayProof, Reclaim }
@@ -85,11 +85,11 @@ union OrderWitness { PayProof, Reclaim }
 - **交-2** cell\_deps 中存在 type script hash 等于 `spv_type_hash` 的 Client Cell。
 - **交-3** `btc_tx` 的长度不等于 64；计算 txid；`verify_transaction(txid, tx_proof, min_depth)` 通过；`tx_proof.height ≤ pay_deadline_height`。
 - **交-4** `btc_tx` 第 `pay_vout` 个输出的脚本等于 `payee_script`，金额不少于 `amount`。
-- **交-5** `btc_tx` 中以 `OP_RETURN OP_PUSHBYTES_36 "CKBP"` 开头的输出恰好一个，其脚本等于用本输入的 outpoint、本输入生成区块的哈希和 `pay_vout` 复算出的订单承诺。生成区块哈希由 `load_header` 读到的区块头复算。
+- **交-5** `btc_tx` 中以 `OP_RETURN OP_PUSHBYTES_36 "BTCC"` 开头的输出恰好一个。遍历所有输出，只要有六字节前缀 `6a2442544343` 就计数，即使长度错误也计入。唯一带标记输出的完整 38 字节脚本须等于用本输入的 outpoint、本输入生成区块的哈希和 `pay_vout` 复算出的订单承诺。生成区块哈希由 `load_header` 读到的区块头复算。
 - **交-6** `payer_pkh` 非全零时：`prev_tx` 存在且长度不等于 64；它的 txid 等于 `btc_tx` 第 `auth_vin` 个输入引用的前序 txid；该输入引用的那个输出的脚本等于 `0014 ‖ payer_pkh`。
 - **交-7** 交易的第 i 个输出：lock 等于 `recipient_lock`；type 与输入相同；data 与输入逐字节相同；`capacity ≥ 输入 capacity − 手续费上限`。**手续费上限**取条款里的 `max_fee` 与合约内硬上限中较小的一个，条款写得超限时按硬上限算，交货照常进行。硬上限远小于一枚 Cell 的最低占用容量，条款里的数再大，这个减法也不会小于零。取-2、领-2、还-2 用的是同一个量，合约和 SDK 共用一份实现。
 
-交货不需要任何签名。交-7 要求输出保留同一个 type，Spore 因此不能在这笔交易里被熔毁，也不能被换成另一件。
+固定收件人模式交货时无需另附买家签名。交-7 要求输出保留同一个 type，Spore 因此不能在这笔交易里被熔毁，也不能被换成另一件。
 
 **订单交易里的其他输入不带 type。** 交-7 按「与订单输入同序号的输出」核对交货。别的按输出位置核对付款的合约若与订单同处一笔交易，同一枚输出可能被两边各算一次，收件人少收一份。其他输入只能是不带 type 的补费输入，带 type 的 Cell 进不来，矿池赛马的 Cell 因此不会与订单同处一笔交易，两张不同的作品订单也要分开交货。取回和哈希锁的领取、退款同样适用。
 
@@ -148,9 +148,9 @@ union OrderWitness { PayProof, Reclaim }
 inputs    payer_pkh 非全零：至少一个输入花费登记地址下的输出（P2WPKH，公钥哈希 = payer_pkh）
           payer_pkh 全零：钱包自己的任意可用输入
 outputs   [0] payee_script，200,000 聪
-          [1] OP_RETURN OP_PUSHBYTES_36 "CKBP" ‖ commit
+          [1] OP_RETURN OP_PUSHBYTES_36 "BTCC" ‖ commit
           [2] 找零
-commit  = ckbhash("ckb-btc-poc/commit/v1" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生成区块哈希 ‖ pay_vout)
+commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生成区块哈希 ‖ pay_vout)
 ```
 
 付款输出放在第 0 位、承诺放在第 1 位是客户端的惯例，合约只认 `pay_vout` 和承诺的内容。交易由应用构造成 PSBT，交钱包签名。
@@ -165,7 +165,7 @@ commit  = ckbhash("ckb-btc-poc/commit/v1" ‖ 0x02 ‖ 订单 outpoint ‖ 订�
 
 | 编号 | 检查 |
 | --- | --- |
-| 检-1 | 订单 Cell 存活，生成区块已有 24 个 CKB 确认 |
+| 检-1 | 订单 Cell 存活，生成区块已有 24 个 CKB 确认，发送 Bitcoin 付款前复查该块仍在主链 |
 | 检-2 | lock 的 code hash 和 hash type 都等于部署信息里当前 CKB 网络登记的订单 lock，条款可以解析，`mode = 0`。启用 B3 的版本另接受 `mode = 1`，这时 `recipient_lock` 为空，检-5 的收件人改为买家付款时签准的 lock |
 | 检-3 | 订单 Cell 里装的就是页面展示、买家确认过的商品，按商品分开核对。买 Spore：type 和 data 就是那件作品，内容类型不带 `mutant[]` 参数。买 CKB：Cell 不带 type。买 xUDT：type 的 code hash、hash type 和 args 逐字节等于报价里的那一种代币，args 只有 32 字节或其中 flags 的低 29 位为 0，data 前 16 字节按小端读出的数量不少于报价里的数量。这三种之外的 Cell 不付款 |
 | 检-4 | 卖家的 CKB lock 按 code hash 和 hash type 认定是 OmniLock，认证标志为 Bitcoin，没有启用管理员等附加模式；在锁单交易里按卖家的完整 lock 把输入分组，取这一组第一枚输入的 witness 里的签名，重建签名摘要，恢复出压缩公钥，它的 HASH160 等于认证值；`payee_script` 等于 `0014 ‖ 认证值`。恢复不出压缩公钥或对不上时停止付款 |
@@ -463,7 +463,7 @@ T_ckb − 1 小时         甲的客户端停止发起领取
 | H-25 | 甲在另一台设备导入恢复包并广播了领取交易，交易随后退出交易池。甲回到原设备，两条链上本单的输出都还在 | 原设备显示「本机未广播」，注明其他设备可能广播过，不显示「秘密未公开」，不把退款说成稳妥 | 3.4 节 |
 | H-26 | 甲的领取交易只在交易池里出现过，没有上链。S 读到秘密后关闭页面，再打开；另在读到秘密以后导出恢复包，换设备导入 | S 的客户端读到秘密时已核对并存下它，两种情况下都能继续领取 BTC。读到秘密以前导出的恢复包不含秘密，客户端当时已提示重新导出 | 3.4 节 |
 
-## 4. B3　BTC Permit 选择收件人
+## 4. B3　付款时指定收件人
 
 本节到规则级。探针 许-1 已用一笔真实的 Testnet3 交易在合约内走通签-2 至签-5，全部检查约 250 万至 290 万 cycles，绝大部分是验签。是否实现只取决于 Demo 是否需要让买家在付款时另选收件人。
 
@@ -472,10 +472,10 @@ T_ckb − 1 小时         甲的客户端停止发起领取
 订单条款取 `mode = 1`，`recipient_lock` 留空，`payer_pkh` 必填。付款交易的承诺改用带收件人的形式：
 
 ```txt
-commit = ckbhash("ckb-btc-poc/commit/v1" ‖ 0x03 ‖ 订单 outpoint ‖ 订单生成区块哈希
-                 ‖ pay_vout ‖ 收件 lock 的 hash)
+commit = ckbhash("ckb-btc/commit/v0" ‖ 0x03 ‖ 订单 outpoint ‖ 订单生成区块哈希
+                 ‖ pay_vout ‖ 完整 Molecule 收件 Script 的 CKB 哈希)
 
-table Permit {
+table BuyerAuthorization {
     recipient_lock:  Script,     // 完整的收件 lock
     pubkey:          Bytes,      // 33 字节压缩公钥
     signature:       Bytes,      // DER 编码，末尾一字节为签名类型
@@ -484,12 +484,12 @@ table Permit {
 
 ### 4.2 验证规则
 
-- **签-1** `mode = 1` 时，`payer_pkh` 非全零，`permit` 必填。交-1 至交-6 照常执行，其中承诺按 4.1 节的形式、用 `permit.recipient_lock` 的 hash 复算。
+- **签-1** `mode = 1` 时，`payer_pkh` 非全零，`buyer_authorization` 必填。交-1 至交-6 照常执行，其中承诺按 4.1 节的形式、用 `buyer_authorization.recipient_lock` 的 hash 复算。
 - **签-2** `pubkey` 的 HASH160 等于 `payer_pkh`。
 - **签-3** `signature` 的末字节等于 `0x01`，即 `SIGHASH_ALL`。
 - **签-4** 对 `btc_tx` 的第 `auth_vin` 个输入，按 BIP143 复算签名摘要：依次拼接交易版本、全部输入 outpoint 的哈希、全部输入 nSequence 的哈希、本输入的 outpoint、scriptCode `1976a914 ‖ payer_pkh ‖ 88ac`、被花输出的金额（取自 `prev_tx`）、本输入的 nSequence、全部输出的哈希、nLockTime 和签名类型，再做两次 SHA256。
 - **签-5** 用 `pubkey` 对该摘要做 secp256k1 ECDSA 验签，通过。
-- **签-6** 交易的第 i 个输出的 lock 等于 `permit.recipient_lock`，其余同交-7。
+- **签-6** 交易的第 i 个输出的 lock 等于 `buyer_authorization.recipient_lock`，其余同交-7。
 
 签-4 的摘要覆盖全部输出，其中包括写着收件 lock hash 的承诺。验签通过就说明登记地址的持有人签过这个收件人。合约不依赖「提交的签名就是区块里的那一份」，只要求这份签名对这笔已被收录的交易有效。[BIP143：SegWit v0 签名规则](https://bips.dev/143/)
 
