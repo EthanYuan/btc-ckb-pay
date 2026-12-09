@@ -1,0 +1,97 @@
+.sale-choices {
+  display: flex;
+  gap: 6px;
+  margin: 0 auto 24px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 26px;
+  padding: 4px;
+  background: var(--wash);
+}
+.sale-choices button {
+  padding: 8px 16px;
+  border-radius: 24px;
+  color: var(--soft);
+  font-size: 13px;
+  line-height: 1.35;
+}
+.sale-choices button[aria-pressed='true'] {
+  background: var(--edge);
+  color: var(--txt);
+  font-weight: 600;
+}
+.competition-art {
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  display: block;
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+}
+.competition h1 {
+  font-size: clamp(26px, 3.3vw, 44px);
+  line-height: 1.12;
+}
+.competition .bids {
+  margin: 20px 0;
+  border-block: 1px solid var(--border);
+}
+.competition .bids > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 12px 0;
+  font-size: 14px;
+}
+.competition .bids > div + div {
+  border-top: 1px solid var(--border);
+}
+.competition small {
+  display: block;
+  color: var(--muted);
+  font: 12px var(--mono);
+  margin-top: 5px;
+}
+.competition .bids button {
+  color: var(--accent-strong);
+  font-weight: 600;
+  min-height: 40px;
+}
+.competition .won {
+  color: var(--green);
+}
+.competition p {
+  color: var(--soft);
+  font-size: 14px;
+  line-height: 1.55;
+  margin: 12px 0;
+}
+.competition .pic-bottom {
+  margin-top: 10px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.competition .primary {
+  width: 100%;
+}
+@media (max-width: 700px) {
+  .competition .media {
+    width: min(55vw, 220px);
+    margin: auto;
+  }
+  .competition .pic-bottom {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .competition .bids > div {
+    gap: 6px;
+  }
+  .competition .bids button {
+    font-size: 12px;
+  }
+  .sale-choices button {
+    padding: 8px 11px;
+  }
+}

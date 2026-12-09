@@ -5,9 +5,12 @@ import { Icon } from '../ui';
 import { usePageData } from '../page/usePageData';
 import { Checkout } from '../page/Checkout';
 import { createPractice, findReplay, orderInput, type Run } from './session';
+import { PublicPractice } from './PublicPractice';
 import { ReplayPicker, Transport } from './Replay';
 
 export default function Playground({ route, setRoute }: Navigation) {
+  const [auction, openSale] = useState(false);
+  const [round, restart] = useState(0);
   const [practice, setPractice] = useState(createPractice);
   const [replay, setReplay] = useState(() => findReplay(route.replay));
   const [choosing, choose] = useState(false);
@@ -25,6 +28,7 @@ export default function Playground({ route, setRoute }: Navigation) {
   function changeView(view: View) {
     pause();
     setReplay(null);
+    openSale(false);
     setRoute((s) => ({ ...s, view, replay: undefined }));
   }
   function pick() {
@@ -89,26 +93,43 @@ export default function Playground({ route, setRoute }: Navigation) {
         practice={{ replays: pick, reset, pause }}
       />
       <main id="main">
-        <Order
-          key={(replay ? 'replay' : 'practice') + player.scenario.id + step.id}
-          run={run}
-          lang={route.lang}
-          pause={pause}
-        />
+        {!replay && activeView === 'art' && (
+          <div className="sale-choices">
+            <button aria-pressed={!auction} onClick={() => openSale(false)}>
+              {t('指定买家', 'Reserved order')}
+            </button>
+            <button aria-pressed={auction} onClick={() => openSale(true)}>
+              {t('公开卖单', 'Public listing')}
+            </button>
+          </div>
+        )}
+        {auction && !replay && activeView === 'art' ? (
+          <PublicPractice key={round} lang={route.lang} reset={() => restart((r) => r + 1)} />
+        ) : (
+          <Order
+            key={(replay ? 'replay' : 'practice') + player.scenario.id + step.id}
+            run={run}
+            lang={route.lang}
+            pause={pause}
+          />
+        )}
         <div className="practice-actions">
           <button
             className="small-action"
             onClick={() => {
               pause();
-              player.restart();
+              if (auction && !replay) openSale(false);
+              else player.restart();
             }}
           >
             <Icon name="replay" size={14} />
-            {replay
-              ? t('重新回放', 'Restart replay')
-              : activeView === 'request'
-                ? t('从发起请求开始', 'Start with a new request')
-                : t('从卖家锁单开始', 'Start as the seller')}
+            {auction && !replay
+              ? t('返回指定买家订单', 'Back to reserved order')
+              : replay
+                ? t('重新回放', 'Restart replay')
+                : activeView === 'request'
+                  ? t('从发起请求开始', 'Start with a new request')
+                  : t('从卖家锁单开始', 'Start as the seller')}
           </button>
           <a className="small-action" href={routeLink({ ...route, mode: 'testnet' })}>
             {t('退出练习场', 'Exit Playground')}
