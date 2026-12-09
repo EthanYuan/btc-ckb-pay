@@ -89,3 +89,4 @@ Run `make setup` once and `make check` offline.
 | Render the checkout actions and the resulting receipt | `make check` |
 | Run the bilingual checkout and isolate Playground scenarios | `make check` |
 | Connect the checkout to CCC wallet and payment evidence | `make check` |
+| Resume a hash-locked exchange from a browser backup | `make check` |

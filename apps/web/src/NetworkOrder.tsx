@@ -7,6 +7,7 @@ import { translate, type Route } from './mode';
 
 type Provider = ConstructorParameters<typeof UniSat.Signer>[1];
 import { pointOf, walletChain } from './session';
+import { Swap } from './Swap';
 async function connectWallet(profile: pay.Profile, provider?: Provider) {
   if (!provider || !provider.getChain || profile.network === 'Mainnet' || !profile.deployment)
     throw Error('Testnet wallet unavailable');
@@ -230,6 +231,16 @@ export function NetworkOrder({ route }: { route: Route }) {
           return '';
         })}
       </div>
+      {write && route.view === 'art' && (
+        <Swap
+          lang={route.lang}
+          profile={profile}
+          client={client}
+          btc={btc}
+          signer={wallet?.signer}
+          account={wallet?.wallet.script}
+        />
+      )}
       {profile.deployment || profile.previous.length ? (
         <fieldset disabled={busy}>
           {input(
