@@ -337,3 +337,108 @@ test("D-03 CCC recovers seller key from group head and covers extra witnesses", 
   tx.setWitness(3, "0x89");
   assert.equal(await pay.verifySeller(d, seller, wallet.script, tx, {}), false);
 });
+const v = JSON.parse(
+  readFileSync("../build/spv/verification/vectors/cell-commitment-v0.json"),
+).buyer_authorization;
+const coin = { previousTx: "0x" + v.previous_tx_stripped_hex, vout: 0 };
+test("D-02 D-24 D-48 a request needs no payer, receipt identifies its own input", () => {
+  const o = order(),
+    plan = pay.planPayment(profile, o, req, [coin], 500n, wallet.script);
+  assert.equal(plan.authVin, undefined);
+  assert.equal(plan.instruction.amountSats, "200000");
+  const t = Transaction.fromPSBT(ccc.bytesFrom(plan.psbt), {
+    allowUnknownOutputs: true,
+  });
+  assert.equal(t.getOutput(0).amount, 200000n);
+  const candidate = { raw: ccc.hexFrom(t.unsignedTx), height: 950 };
+  const verified = pay.matchPayment(o, candidate);
+  assert.equal(verified.payVout, 0);
+  assert.throws(() => pay.matchPayment({ ...o, blockHash: hex(3) }, candidate));
+  assert.throws(() => pay.matchPayment(o, { ...candidate, height: 1001 }));
+  assert.throws(() =>
+    pay.matchPayment(
+      { ...o, terms: { ...o.terms, amount: 200001n } },
+      candidate,
+    ),
+  );
+  const result = pay.buildDelivery(
+    o,
+    candidate,
+    { dep: pay.dep(code(2)), proof: "0x1234" },
+    1000n,
+  );
+  assert.equal(result.outputs[0].lock.eq(seller), true);
+  assert.equal(result.headerDeps[0], o.blockHash);
+  assert.equal(pay.inspectSpend(o, result).amountSats, "200000");
+  const refunded = pay.reclaim(o, "fallback", now + 2592000, {}, 0n);
+  assert.equal(pay.inspectSpend(o, refunded).result, "reclaimed");
+  const other = order({ payerPkh: pkh, recipient: buyer });
+  assert.throws(() =>
+    pay.planPayment(
+      profile,
+      other,
+      { ...req, kind: "ckb", buyer },
+      [coin],
+      500n,
+      wallet.script,
+    ),
+  );
+  assert.throws(() =>
+    pay.buildDelivery(
+      o,
+      candidate,
+      { dep: pay.dep(code(2)), proof: "0x1234" },
+      1000001n,
+    ),
+  );
+});
+test("D-05 D-06 D-01 zero-balance recipient needs no extra CKB input", () => {
+  for (const kind of ["ckb", "spore", "xudt"]) {
+    const ty =
+      kind === "ckb" ? undefined : script(kind === "spore" ? 5 : 6, hex(3));
+    const q = {
+      kind,
+      seller,
+      buyer,
+      payerPkh: "0x" + v.payer_pkh_hex,
+      amount: terms.amount,
+      minCapacity: 89000000000n,
+    };
+    const data =
+      kind === "spore"
+        ? ccc.hexFrom(
+            packRawSporeData({ contentType: "text/plain", content: "0x01" }),
+          )
+        : hex(1, 16);
+    const o = order({ payerPkh: q.payerPkh, recipient: buyer }, q, {
+      type: ty,
+      data,
+    });
+    const plan = pay.planPayment(profile, o, q, [coin], 500n, wallet.script);
+    const t = Transaction.fromPSBT(ccc.bytesFrom(plan.psbt), {
+      allowUnknownOutputs: true,
+    });
+    const candidate = {
+      raw: ccc.hexFrom(t.unsignedTx),
+      height: 950,
+      previous: [coin.previousTx],
+    };
+    const tx = pay.buildDelivery(
+      o,
+      candidate,
+      { dep: pay.dep(code(2)), proof: "0xab" },
+      1000n,
+    );
+    assert.equal(tx.inputs.length, 1);
+    assert.ok(tx.outputs[0].lock.eq(buyer));
+    assert.equal(tx.outputsData[0], data);
+    assert.equal(tx.witnesses.length, kind === "spore" ? 2 : 1);
+    assert.equal(pay.inspectSpend(o, tx).result, "delivered");
+    assert.ok(tx.outputs[0].capacity >= q.minCapacity);
+    const spend = ccc.Transaction.from({
+      inputs: [{ previousOutput: { txHash: tx.hash(), index: 0 } }],
+      outputs: [{ lock: seller, capacity: tx.outputs[0].capacity - 1000n }],
+    });
+    assert.equal(spend.inputs[0].previousOutput.txHash, tx.hash());
+  }
+});

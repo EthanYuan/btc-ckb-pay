@@ -74,3 +74,4 @@ Run `make setup` once and `make check` offline.
 | Claim or refund a hash-locked Spore on CKB | `make check` |
 | Verify and relay delivery proofs without a wallet key | `make check` |
 | Check the order, goods and reclaim clocks before payment | `make check` |
+| Prepare Bitcoin payments and derive CKB delivery outputs | `make check` |

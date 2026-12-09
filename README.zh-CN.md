@@ -74,3 +74,4 @@
 | 哈希锁领取和到期退款 | `make check` |
 | 独立核验付款并代交交付证明 | `make check` |
 | 付款前检查订单、商品和取回时限 | `make check` |
+| 构造付款和交付交易 | `make check` |
