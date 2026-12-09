@@ -82,3 +82,4 @@ Run `make setup` once and `make check` offline.
 | Sign the Bitcoin hash lock and construct both CKB exits | `make check` |
 | Recover both sides of a swap after closing the wallet | `make check` |
 | Replay a Bitcoin payment request with a simulated clock | `make check` |
+| Simulate Spore purchases and expired orders | `make check` |
