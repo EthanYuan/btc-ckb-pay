@@ -71,3 +71,4 @@ Run `make setup` once and `make check` offline.
 | Encode order terms and proof witnesses | `make check` |
 | Deliver fixed-recipient BTC orders and reclaim expired orders | `make check` |
 | Verify a recipient chosen at Bitcoin payment time | `make check` |
+| Claim or refund a hash-locked Spore on CKB | `make check` |

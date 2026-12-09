@@ -1,0 +1,22 @@
+[package]
+name = "htlc-lock"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+
+[features]
+vm = []
+
+[[bin]]
+name = "htlc-lock"
+path = "src/main.rs"
+test = false
+bench = false
+required-features = ["vm"]
+
+[dependencies]
+ckb-std.workspace = true
+ckb-hash.workspace = true
+btc-ckb-cell-rules.workspace = true
+pay-protocol.workspace = true

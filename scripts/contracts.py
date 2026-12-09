@@ -1,4 +1,4 @@
-"""Build the order lock without enabling native test dependencies."""
+"""Build both locks without enabling native test dependencies."""
 import json
 import os
 import shlex
@@ -17,7 +17,7 @@ os.environ["CFLAGS_riscv64imac_unknown_none_elf"] = shlex.join([
     "-DCKB_DECLARATION_ONLY", f"-I{include}"
 ])
 args = [*locked, "--release", "--target", "riscv64imac-unknown-none-elf",
-        "-p", "pay-order-lock", "--features", "vm"]
+        "-p", "pay-order-lock", "-p", "htlc-lock", "--features", "vm"]
 if "--lint" in sys.argv:
     subprocess.run(["cargo", "clippy", *args, "--", "-D", "warnings"], check=True)
 subprocess.run(["cargo", "build", *args], check=True)

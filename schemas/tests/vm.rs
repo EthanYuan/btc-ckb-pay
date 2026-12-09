@@ -360,8 +360,10 @@ fn reject(path: &str, faults: &[&str]) {
     }
 }
 #[test]
-fn d01_d02_d22_a01_valid_paths() {
-    for p in ["request", "pay", "chosen", "wait", "stall", "fallback"] {
+fn d01_d02_d22_a01_h01_valid_paths() {
+    for p in [
+        "request", "pay", "chosen", "wait", "stall", "fallback", "claim", "refund",
+    ] {
         for f in ["", "sponsor"] {
             let c = run(p, f).unwrap_or_else(|e| panic!("{p} {f} {e}"));
             println!("{p} {f} {c} cycles")
@@ -405,8 +407,8 @@ fn a02_a03_a04_a05_authorization() {
     )
 }
 #[test]
-fn d35_d39_d53_d60_d62_since() {
-    for p in ["wait", "stall", "fallback"] {
+fn d35_d39_d53_d60_d62_h13_since() {
+    for p in ["wait", "stall", "fallback", "refund"] {
         reject(p, &["early", "relative"])
     }
     for p in ["stall", "wait"] {
@@ -417,8 +419,8 @@ fn d35_d39_d53_d60_d62_since() {
     assert!(run("fallback", "bad-mode").is_ok());
 }
 #[test]
-fn d40_to_d44_d47_preserve() {
-    for p in ["pay", "fallback"] {
+fn d40_to_d44_d47_h12_h20_h21_preserve() {
+    for p in ["pay", "fallback", "claim", "refund"] {
         reject(
             p,
             &[
@@ -441,8 +443,13 @@ fn d49_fee_ceiling() {
     }
 }
 #[test]
-fn d44_untyped_duplicate() {
-    for path in ["request", "fallback"] {
+fn h02_length_and_hash() {
+    reject("claim", &["secret", "long"])
+}
+
+#[test]
+fn d44_h21_untyped_duplicate() {
+    for path in ["request", "fallback", "claim", "refund"] {
         reject(path, &["duplicate"])
     }
 }
