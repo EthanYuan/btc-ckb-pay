@@ -364,3 +364,6 @@ test("browser fetch is invoked without a foreign receiver", async () => {
     globalThis.fetch = old;
   }
 });
+
+import { settlementTests } from "./support/settlement.mjs";
+settlementTests(p, fixture);

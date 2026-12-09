@@ -55,6 +55,7 @@ export type Code = {
   };
 };
 export type Deployment = {
+  publicSales?: boolean;
   version: number;
   order: Code;
   omni: Code;
