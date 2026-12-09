@@ -3,6 +3,10 @@
 //! Canonical Molecule encoding shared by both CKB locks and the wallet.
 extern crate alloc;
 use alloc::{vec, vec::Vec};
+use bitcoin::{
+    hashes::{hash160, Hash},
+    secp256k1::{ecdsa::Signature, Message, PublicKey, Secp256k1},
+};
 use btc_ckb_cell_rules::{amount_after_fee, timestamp_seconds, Timestamp};
 use btc_ckb_commit::{
     digest, has_exactly_one_marked_output, has_matching_output, CellReference, Purpose,
@@ -163,6 +167,13 @@ impl Order {
         }
         match (self.mode, &self.recipient, chosen) {
             (0, Some(_), None) => Ok(Purpose::Payment { pay_vout }),
+            (1, None, Some(lock)) if self.payer != [0; 20] => {
+                script(lock)?;
+                Ok(Purpose::PaymentTo {
+                    pay_vout,
+                    recipient_lock_hash: ckb_hash::blake2b_256(lock),
+                })
+            }
             _ => Err(Error::Mode),
         }
     }
@@ -182,8 +193,12 @@ impl Order {
         if self.payer != [0; 20] {
             let prev = StrippedTransaction::parse(p.previous.as_deref().ok_or(Error::Payer)?)
                 .map_err(|_| Error::Payer)?;
-            tx.p2wpkh_sighash_all(p.vin, &prev, &self.payer)
+            let msg = tx
+                .p2wpkh_sighash_all(p.vin, &prev, &self.payer)
                 .map_err(|_| Error::Payer)?;
+            if let Some(auth) = &p.authorization {
+                auth.check(&self.payer, msg)?
+            }
         }
         chosen.or(self.recipient.as_deref()).ok_or(Error::Mode)
     }
@@ -193,6 +208,22 @@ pub struct Authorization {
     pub recipient: Vec<u8>,
     pub key: Vec<u8>,
     pub signature: Vec<u8>,
+}
+impl Authorization {
+    fn check(&self, pkh: &[u8; 20], msg: [u8; 32]) -> Result<()> {
+        let bad = Error::Authorization;
+        if self.key.len() != 33 || hash160::Hash::hash(&self.key).to_byte_array() != *pkh {
+            return Err(bad);
+        }
+        let key = PublicKey::from_slice(&self.key).map_err(|_| bad)?;
+        let Some((&1, der)) = self.signature.split_last() else {
+            return Err(bad);
+        };
+        let sig = Signature::from_der(der).map_err(|_| bad)?;
+        Secp256k1::verification_only()
+            .verify_ecdsa(&Message::from_digest(msg), &sig, &key)
+            .map_err(|_| bad)
+    }
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Proof {

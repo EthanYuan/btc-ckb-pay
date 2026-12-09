@@ -360,8 +360,8 @@ fn reject(path: &str, faults: &[&str]) {
     }
 }
 #[test]
-fn d01_d02_d22_valid_paths() {
-    for p in ["request", "pay", "wait", "stall", "fallback"] {
+fn d01_d02_d22_a01_valid_paths() {
+    for p in ["request", "pay", "chosen", "wait", "stall", "fallback"] {
         for f in ["", "sponsor"] {
             let c = run(p, f).unwrap_or_else(|e| panic!("{p} {f} {e}"));
             println!("{p} {f} {c} cycles")
@@ -387,6 +387,20 @@ fn d10_d12_d21_d24_d30_d31_d32_d33_d50_reject_invalid_payment() {
             "tx",
             "no-header",
             "bad-mode",
+        ],
+    )
+}
+#[test]
+fn a02_a03_a04_a05_authorization() {
+    reject(
+        "chosen",
+        &[
+            "sig",
+            "key",
+            "flag",
+            "no-auth",
+            "wrong-recipient",
+            "unregistered",
         ],
     )
 }
