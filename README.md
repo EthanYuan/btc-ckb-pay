@@ -85,3 +85,4 @@ Run `make setup` once and `make check` offline.
 | Simulate Spore purchases and expired orders | `make check` |
 | Explain late payments and check each replay in both languages | `make check` |
 | Select a network separately from Playground and wallet state | `make check` |
+| Display checkout checks, proof details and reclaim clocks | `make check` |
