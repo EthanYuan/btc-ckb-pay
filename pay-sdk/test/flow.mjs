@@ -370,3 +370,6 @@ settlementTests(p, fixture);
 
 import { offerTests } from "./support/offer.mjs";
 offerTests(p, fixture);
+
+import { executionTests } from "./support/execution.mjs";
+executionTests(p, fixture);
