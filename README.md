@@ -79,3 +79,4 @@ Run `make setup` once and `make check` offline.
 | Read canonical payments, receipt transactions and chain clocks | `make check` |
 | Resolve wallet profiles and earlier SPV deployments | `make check` |
 | Drive direct orders through the public CCC wallet client | `make check` |
+| Sign the Bitcoin hash lock and construct both CKB exits | `make check` |
