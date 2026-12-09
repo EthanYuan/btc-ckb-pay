@@ -10,3 +10,4 @@ export * from "./recovery.js";
 export * from "./config.js";
 export * from "./public-sale.js";
 export * from "./listing.js";
+export * from "./offer.js";

@@ -97,6 +97,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Public purchase and cancellation proofs | Require the shared spend, buyer authorization and exact asset return in the order lock (O-01 to O-07, O-12, O-13). |
 | Partially signed offers | Rebuild the seller template, sign only the buyer input and identify the actual spend with CCC (O-01, O-03 to O-06, O-09, O-12). |
 | Public order settlement | Lock a Spore under an explicitly enabled deployment and recover the canonical purchase or cancellation by outpoint (O-01, O-02, O-07, O-10, O-14). |
+| Publish an offer | Verify the seller, reserve the Bitcoin coin locally and sign only after CKB confirmation (O-08, O-09). |
 
 ## Layout
 
