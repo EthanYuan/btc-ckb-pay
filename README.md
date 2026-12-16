@@ -95,6 +95,7 @@ Both locks cap deductions at 100,000,000 shannons. The version byte is 0. The fi
 | Buy CKB, buy a Spore | Lock checks recipient, capacity, type and data in CKB-VM |
 | [Public API example](pay-sdk/test/flow.mjs) | Request a payment, buy and spend the first CKB, buy a Spore or select a recipient offline |
 | [TypeScript SDK](pay-sdk/README.md) | CCC signing, payment checks, recovery, delivery and receipt lookup tested offline |
+| Playground artwork delivery | See the seller receive BTC while the artwork stays locked on CKB. Anyone can submit proof without another seller signature. CKB delivers the artwork only to the buyer named in the order. |
 | Pay with Bitcoin | Artwork and payment requests, wallet checks, receipts, reclaim, swap recovery and isolated Playground replays |
 | Network selection | [Separate public manifests and local endpoints](tools/deliver/README.md) for Testnet3, Testnet4 and Mainnet. All three currently have no Pay deployment. |
 | Delivery tool | [Prepare, submit, watch and inspect receipts](tools/deliver/README.md) with a network profile |

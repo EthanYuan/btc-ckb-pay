@@ -8,7 +8,7 @@ export type Screen = CheckoutProps & {
   act: (action: Action, confirmed?: boolean) => void;
   busy: boolean;
 };
-export function Row({ label, icon, children }: { label: string; icon?: IconName; children: ReactNode }) {
+export function Row({ label, icon, children }: { label: ReactNode; icon?: IconName; children: ReactNode }) {
   return (
     <div className="line">
       <span className="key">

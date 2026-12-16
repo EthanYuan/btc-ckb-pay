@@ -1,6 +1,6 @@
 import { translate } from '../mode';
-import { Icon } from '../ui';
-import { date, describe } from './decisions';
+import { Ckb, Coin, Icon } from '../ui';
+import { btc, date, describe } from './decisions';
 import { formatNumber as fmt } from './format';
 import { Address, Button, Heading, Hint, Row, type Screen } from './parts';
 
@@ -154,6 +154,41 @@ export function Result(props: Screen) {
       <Address value={terms.recipientLock?.address} open={open} />
     </Row>
   );
+  const fixedArtwork = !bill && terms.mode === 0 && terms.recipientLock !== null;
+  const artworkStatus = fixedArtwork && p && p.minedAtHeight !== null ? (
+    <div className="state-order artwork-status">
+      <Row
+        label={
+          <>
+            <span className="chain-dot"><Coin /></span>
+            Bitcoin
+          </>
+        }
+      >
+        {t('卖家已收到 ', 'Seller received ') + btc(p.amountSats)}
+      </Row>
+      <Row label={<><Ckb />CKB</>}>
+        <span className={done ? 'green' : 'warning'}>
+          {done
+            ? t('《' + title + '》已转到你的地址', title + ' moved to your address')
+            : t('《' + title + '》仍锁在订单中', title + ' is locked in the order')}
+        </span>
+      </Row>
+      {recipient}
+    </div>
+  ) : null;
+  const proofProgress = (
+    <>
+      {artworkStatus}
+      <Blocks {...props} />
+      {!artworkStatus && (
+        <div className="state-order">
+          {amount}
+          {bill || !p?.canDeliver ? item : recipient}
+        </div>
+      )}
+    </>
+  );
   const deadline = (
     <Row label={t('最晚付款高度', 'Deadline')} icon="time">
       #{fmt(terms.payDeadlineHeight)}
@@ -169,7 +204,7 @@ export function Result(props: Screen) {
     return (
       <>
         <Heading
-          tone="success"
+          tone={artworkStatus ? 'ready' : 'success'}
           tag={t('CKB 已确认', 'Confirmed on CKB')}
           title={bill ? t('付款回执已生成', 'Receipt issued') : t('作品已到账', 'It’s yours')}
         >
@@ -179,16 +214,17 @@ export function Result(props: Screen) {
                 'The proof settled this payment request. The CKB transaction is your receipt.',
               )
             : t(
-                '《' + title + '》已交付到你的 CKB 地址。可在凭证中核对付款和交付交易。',
-                title +
-                  ' was delivered to your CKB address. The receipt links the Bitcoin payment to delivery on CKB.',
+                'CKB 合约已验证 BTC 付款证明。你可以在凭证中核对付款和交付交易。',
+                'The CKB contract verified the Bitcoin payment. The receipt links both transactions.',
               )}
         </Heading>
-        <div className="state-order">
-          {item}
-          {amount}
-          {!bill && recipient}
-        </div>
+        {artworkStatus ?? (
+          <div className="state-order">
+            {item}
+            {amount}
+            {!bill && recipient}
+          </div>
+        )}
         <Button onClick={() => open('details')}>
           {bill ? t('查看付款回执', 'View payment receipt') : t('查看交付凭证', 'View delivery receipt')}
         </Button>
@@ -329,8 +365,8 @@ export function Result(props: Screen) {
     return (
       <>
         <Heading
-          tag={t('BTC 已入块', 'BTC mined')}
-          title={t('还差 ' + left + ' 个区块', left === 1 ? 'One more block' : left + ' more blocks')}
+          tag={t('还差 ' + left + ' 个区块', left === 1 ? 'One more block' : left + ' more blocks')}
+          title={t('等待付款证明', 'Waiting for proof')}
         >
           {t(
             '付款已在第 ' +
@@ -349,18 +385,14 @@ export function Result(props: Screen) {
               '.',
           )}
         </Heading>
-        <Blocks {...props} />
-        <div className="state-order">
-          {item}
-          {amount}
-        </div>
+        {proofProgress}
         {simulation && (
           <Button secondary icon="play" onClick={simulation.next}>
             {t('模拟第 ' + p.proofHeight + ' 块到达', 'Simulate block ' + p.proofHeight)}
           </Button>
         )}
         <Hint icon="lock">
-          {t('已付款，作品还在订单中。请勿重复付款。', 'Paid. The artwork is still locked. Do not pay again.')}
+          {t('已付款，请勿重复支付。', 'Payment sent. Do not pay again.')}
         </Hint>
       </>
     );
@@ -377,7 +409,9 @@ export function Result(props: Screen) {
               ? t('请尽快交付', 'Deliver promptly')
               : bill
                 ? t('可以生成回执了', 'Ready for a receipt')
-                : t('可以领取作品了', 'Ready for delivery')
+                : artworkStatus
+                  ? t('卖家离线也能交付', 'The seller can be offline')
+                  : t('可以领取作品了', 'Ready for delivery')
           }
         >
           {urgent
@@ -395,19 +429,15 @@ export function Result(props: Screen) {
                   'Anyone can submit the proof on CKB to settle the request and issue a receipt.',
                 )
               : t(
-                  '任何人都能提交付款证明。作品只会交给订单里指定的买家，卖家无需再次签名。',
-                  'Anyone can submit the proof. Only the specified buyer receives the artwork. No further seller signature is needed.',
+                  '任何人都能提交付款证明，无需卖家再次签名。CKB 合约只会把作品交给订单指定的买家。',
+                  'Anyone can submit the proof without another seller signature. The CKB contract delivers only to the buyer named in the order.',
                 )}
         </Heading>
-        <Blocks {...props} />
-        <div className="state-order">
-          {amount}
-          {bill ? item : recipient}
-        </div>
+        {proofProgress}
         <Button action="deliver" disabled={busy} onClick={() => act('deliver')}>
           {bill
             ? t('提交证明，生成回执', 'Submit proof for receipt')
-            : t('提交证明，领取作品', 'Submit proof for delivery')}
+            : t('立即提交证明，领取作品', 'Submit proof to claim artwork')}
         </Button>
         <Hint icon="shield">{t('提交证明不会再次支付 BTC。', 'Submitting proof does not pay BTC again.')}</Hint>
       </>

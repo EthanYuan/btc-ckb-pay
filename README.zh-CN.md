@@ -96,6 +96,7 @@
 | 买 CKB，买 Spore | 已在 CKB-VM 验证收件人、容量、type 与 data |
 | [公开接口示例](pay-sdk/test/flow.mjs) | 离线串联收款请求、购买并花出第一笔 CKB、购买 Spore 和付款时指定收件人 |
 | [TypeScript SDK](pay-sdk/README.zh-CN.md) | 已离线验证 CCC 签名、付款检查、恢复、交货与回执查询 |
+| 练习场指定买家订单 | 卖家收到 BTC 后，作品仍锁在 CKB 订单中。任何人都可以提交付款证明，无需卖家再次签名。CKB 合约只把作品交给指定买家。 |
 | Pay with Bitcoin 网页 | 作品订单、收款请求、钱包核对、回执、取回、互换恢复和独立练习场回放 |
 | 切换网络 | Testnet3、Testnet4、Mainnet 分别[配置清单与节点](tools/deliver/README.zh-CN.md)，均未登记 Pay 部署 |
 | 代交工具 | [按网络配置构造、提交、监看并查询回执](tools/deliver/README.zh-CN.md) |

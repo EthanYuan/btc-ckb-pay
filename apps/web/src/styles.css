@@ -872,6 +872,42 @@ html[lang='zh-CN'] h1 {
 .state-order .line {
   min-height: 40px;
 }
+/* Keep the two chain states aligned when the delivery message gets shorter. */
+.content:has(.artwork-status) .lead {
+  min-height: 2lh;
+}
+@media (max-width: 410px) {
+  .content:has(.artwork-status) .lead {
+    min-height: 3lh;
+  }
+}
+.artwork-status .line .key svg {
+  display: block;
+}
+.artwork-status .line .key .coin svg {
+  color: white;
+  width: 72%;
+}
+.artwork-status .val {
+  overflow-wrap: anywhere;
+}
+@media (min-width: 731px) {
+  .gallery .content:has(.artwork-status) {
+    align-self: start;
+    padding-top: 16px;
+  }
+}
+.artwork-status + .statebar {
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+.artwork-status + .statebar + .blocks {
+  margin: 10px 0 20px;
+}
+.artwork-status + .statebar + .blocks svg {
+  width: clamp(24px, 2.8vw, 36px);
+}
 .claim {
   display: grid;
   gap: 8px;
