@@ -152,9 +152,9 @@ impl Listing {
         {
             return Err(Error::Authorization);
         }
-        let purpose = Purpose::PaymentTo {
-            pay_vout: 0,
-            recipient_lock_hash: ckb_hash::blake2b_256(&auth.recipient),
+        let purpose = CellSuffix::IndexHash {
+            index: 0,
+            hash: ckb_hash::blake2b_256(&auth.recipient),
         };
         if tag.script_pubkey != output_script(&digest(cell, purpose)) {
             return Err(Error::Commitment);

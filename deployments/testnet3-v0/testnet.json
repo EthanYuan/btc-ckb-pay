@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "network": "Testnet3",
+  "ckbGenesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "bitcoinGenesis": "000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943",
+  "confirmations": 24,
+  "deployment": {
+    "version": 0,
+    "omni": {
+      "codeHash": "0xf329effd1c475a2978453c8600e1eaf0bc2087ee093c3ee64cc96ec6847752cb",
+      "hashType": "type",
+      "cellDep": {
+        "out_point": {
+          "tx_hash": "0xec18bf0d857c981c3d1f4e17999b9b90c484b303378e94de1a57b0872f5d4602",
+          "index": "0x0"
+        },
+        "dep_type": "code"
+      }
+    },
+    "spore": {
+      "codeHash": "0x685a60219309029d01310311dba953d67029170ca4848a4ff638e57002130a0d",
+      "hashType": "data1",
+      "cellDep": {
+        "out_point": {
+          "tx_hash": "0x5e8d2a517d50fd4bb4d01737a7952a1f1d35c8afc77240695bb569cd7d9d5a1f",
+          "index": "0x0"
+        },
+        "dep_type": "code"
+      }
+    },
+    "xudt": {
+      "codeHash": "0x25c29dc317811a6f6f3985a7a9ebc4838bd388d19d0feeecf0bcd60f6c0975bb",
+      "hashType": "type",
+      "cellDep": {
+        "out_point": {
+          "tx_hash": "0xbf6fb538763efec2a70a6a3dcb7242787087e1030c4e7d86585bc63a9d337f5f",
+          "index": "0x0"
+        },
+        "dep_type": "code"
+      }
+    },
+    "spv": {
+      "typeHash": "0xba9d95de114a38f42097b7a3a06eff2d6d661a77835a1d13d25bb87a3d78c5ae",
+      "script": {
+        "code_hash": "0x5184eac82f0f217d14921454d67db58992a8471937c869f6c3e234c075fcd5ec",
+        "hash_type": "type",
+        "args": "0x32b71a3f76101a0b093ff226eedb6cc866a1d45e07f10f2a08277c4ef6cdd5f32080"
+      }
+    },
+    "publicSales": true,
+    "order": {
+      "codeHash": "0x44bf6dd738c18c4ca1e6329a0383c54b6a1ee811e8c5065ed1a4585d68486e96",
+      "hashType": "data2",
+      "cellDep": {
+        "out_point": {
+          "tx_hash": "0x29136aaeee301b9c81fb70f58e56d19d26bc3d65e2ce8118aa93241354cf3ddb",
+          "index": "0x0"
+        },
+        "dep_type": "code"
+      }
+    },
+    "htlc": {
+      "codeHash": "0xd4f59e36e5603e4990ca41ddf3aea773d44e58a0d9d03a584cfce38902625ba0",
+      "hashType": "data2",
+      "cellDep": {
+        "out_point": {
+          "tx_hash": "0x29136aaeee301b9c81fb70f58e56d19d26bc3d65e2ce8118aa93241354cf3ddb",
+          "index": "0x1"
+        },
+        "dep_type": "code"
+      }
+    }
+  },
+  "previous": []
+}

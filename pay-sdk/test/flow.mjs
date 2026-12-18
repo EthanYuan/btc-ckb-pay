@@ -38,7 +38,7 @@ const p = pay.connectProfile(manifest, {
   ...JSON.parse(readFileSync("../config/pay.testnet.json")),
   proofs: { [type.hash()]: "https://proof.invalid" },
 });
-function fixture() {
+function fixture(independent = false) {
   const cells = new Map(),
     spent = new Map(),
     transactions = new Map(),
@@ -81,6 +81,7 @@ function fixture() {
     }),
   );
   const ckb = {
+    addressPrefix: "ckt",
     getKnownScript: async () => ({ ...code(12), cellDeps: [] }),
     getCellDeps: async () => [pay.dep(code(1))],
     getTipHeader: async () => ({
@@ -93,7 +94,9 @@ function fixture() {
       timestamp: BigInt(now) * 1000n,
     }),
     getTransactionNoCache: async (hash) => ({
-      transaction: transactions.get(hash),
+      transaction: independent
+        ? ccc.Transaction.fromBytes(transactions.get(hash).toBytes())
+        : transactions.get(hash),
       status: "committed",
       blockHash: hex(11),
       blockNumber: 100n,
@@ -165,8 +168,16 @@ function fixture() {
       return "0x" + tx.id;
     }
   }
-  const seller = new Wallet(ckb),
-    buyer = new Wallet(ckb);
+  const buyer = new Wallet(ckb);
+  const key = secp256k1.utils.randomSecretKey();
+  const seller = independent
+    ? new ccc.SignerCkbPrivateKey(ckb, key)
+    : new Wallet(ckb);
+  if (independent) {
+    seller.lock = script(12, ccc.hashCkb(secp256k1.getPublicKey(key)).slice(0, 42));
+    seller.findCells = Wallet.prototype.findCells;
+    seller.btcScript = "0x0014" + "ce".repeat(20);
+  }
   remember(
     ccc.Cell.from({
       outPoint: { txHash: hex(10), index: 0 },
@@ -238,16 +249,21 @@ function fixture() {
   };
 }
 
-for (const kind of ["request", "ckb", "spore", "chosen"])
+for (const kind of ["request", "ckb", "spore", "chosen", "independent"])
   test("D-01 D-02 D-05 A-01 public SDK flow: " + kind, async () => {
-    const { seller, buyer, ckb, btc, storage, source, funds } = fixture();
+    const independent = kind === "independent";
+    const { seller, buyer, ckb, btc, storage, source, funds } =
+      fixture(independent);
+    const profile = independent
+      ? { ...p, deployment: { ...p.deployment, omni: undefined } }
+      : p;
     const session = {
-      profile: p,
+      profile,
       btc,
       walletGenesis: async () => p.bitcoinGenesis,
     };
     const request = kind === "request",
-      spore = kind === "spore",
+      spore = kind === "spore" || independent,
       chosen = kind === "chosen";
     const draft = {
       capacity: 90000000000n,
@@ -271,7 +287,8 @@ for (const kind of ["request", "ckb", "spore", "chosen"])
       },
     };
     const quote = {
-      kind: chosen ? "ckb" : kind,
+      kind: chosen ? "ckb" : independent ? "spore" : kind,
+      payeeScript: independent ? seller.btcScript : undefined,
       amount: 200000n,
       seller: seller.lock,
       memo: "0x",
@@ -282,7 +299,9 @@ for (const kind of ["request", "ckb", "spore", "chosen"])
       data: draft.data,
     };
     const lock = await pay.prepareOrder(
-      { ...session, signer: seller },
+      independent
+        ? { profile, btc, signer: seller }
+        : { ...session, signer: seller },
       draft,
       quote,
       spore ? source : undefined,
@@ -299,6 +318,22 @@ for (const kind of ["request", "ckb", "spore", "chosen"])
       fee: 500n,
       confirmed: false,
     };
+    if (independent) {
+      // A matching BTC output cannot replace authorization by the CKB seller.
+      const getCell = ckb.getCell;
+      ckb.getCell = async (point) => {
+        const cell = await getCell(point);
+        if (!cell?.cellOutput.lock.eq(seller.lock)) return cell;
+        return ccc.Cell.from({
+          ...cell,
+          cellOutput: { ...cell.cellOutput, lock: buyer.lock },
+        });
+      };
+      const detached = await pay.reviewPayment({ ...input, confirmed: true });
+      assert.equal(detached.context.identityVerified, false);
+      assert.equal(detached.checks.canPay, false);
+      ckb.getCell = getCell;
+    }
     const review = await pay.reviewPayment(input);
     assert.deepEqual(
       review.checks.results

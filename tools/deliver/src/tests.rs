@@ -1,6 +1,6 @@
 use super::*;
 use bitcoin::{Amount, ScriptBuf};
-use btc_ckb_commit::{digest, output_script, Purpose};
+use btc_ckb_commit::{digest, output_script, CellSuffix};
 fn fixture() -> (LiveOrder, Proof, Deployment, VerifiedProofs) {
     let point = OutPoint::new_builder()
         .tx_hash([3; 32].pack())
@@ -46,7 +46,7 @@ fn fixture() -> (LiveOrder, Proof, Deployment, VerifiedProofs) {
         .unwrap(),
     )
     .unwrap();
-    let marker = output_script(&digest(&live.reference(), Purpose::Payment { pay_vout: 0 }));
+    let marker = output_script(&digest(&live.reference(), CellSuffix::Index { index: 0 }));
     tx.output = vec![
         bitcoin::TxOut {
             value: Amount::from_sat(200001),

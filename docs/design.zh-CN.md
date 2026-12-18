@@ -3,7 +3,7 @@
 > 本文规定订单与哈希锁的合约规则、客户端检查和验收用例。公开预签卖单见第 8 节。
 > 目前只有中文稿，英文版等规则稳定以后再出。
 > 第 1 至 7 节依据 2026-12-01 设计稿整理，第 8 节于 2026-12-09 补充。依赖探针结果的参数标为「待定」。
-> 文中引用的其他文档：专题《PoC 工作分解与共用设计》的第 3、4、5、8 节见 [btc-ckb-kit 的设计稿](https://github.com/EthanYuan/btc-ckb-kit/blob/main/docs/design.zh-CN.md)；它的第 6、7、9 节、概要设计和《PoC 探针记录》没有随仓库公开，引用处保留原文。
+> 交易收录和承诺字节见 [SPV 验证库与 BTCC 规范](https://github.com/Chengxing-Alter-Ego/ckb-bitcoin-spv/tree/c1f8f3185f5842dc5566f1bb5cb054ff74c17ad0/verification)。交货条件、签名检查和收款规则由本应用定义。
 
 **两把 lock 覆盖四条路线。** 直付用一把订单 lock：作品锁在它下面，凭一笔满足条款的 Bitcoin 付款证明交给约定收件人，到期退回卖家。把同一把 lock 套在普通 Cell 上就是「收款请求」，买家也可以在付款时指定收件人。公开卖单也用订单 lock，以同一枚专用 BTC 输出裁定成交或撤单。公开卖单复用订单 lock，成交和撤单均需证明专用 BTC 输出的花费。双边哈希锁用另一把更简单的 lock，只验秘密和时间。两把 lock 对作品的约束相同：输出必须保持同一个 type 和 data，只改变 lock。
 
@@ -150,7 +150,9 @@ inputs    payer_pkh 非全零：至少一个输入花费登记地址下的输出
 outputs   [0] payee_script，200,000 聪
           [1] OP_RETURN OP_PUSHBYTES_36 "BTCC" ‖ commit
           [2] 找零
-commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生成区块哈希 ‖ pay_vout)
+context = 0x02    // BTCC 的 Cell 引用加序号格式
+payload = 订单 outpoint ‖ 订单生成区块哈希 ‖ pay_vout
+commit  = ckbhash("ckb-btc/commit/v0" ‖ context ‖ payload)
 ```
 
 付款输出放在第 0 位、承诺放在第 1 位是客户端的惯例，合约只认 `pay_vout` 和承诺的内容。交易由应用构造成 PSBT，交钱包签名。
@@ -168,7 +170,7 @@ commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生
 | 检-1 | 订单 Cell 存活，生成区块已有 24 个 CKB 确认，发送 Bitcoin 付款前复查该块仍在主链 |
 | 检-2 | lock 的 code hash 和 hash type 都等于部署信息里当前 CKB 网络登记的订单 lock，条款可以解析，`mode = 0`。启用 B3 的版本另接受 `mode = 1`，这时 `recipient_lock` 为空，检-5 的收件人改为买家付款时签准的 lock |
 | 检-3 | 订单 Cell 里装的就是页面展示、买家确认过的商品，按商品分开核对。买 Spore：type 和 data 就是那件作品，内容类型不带 `mutant[]` 参数。买 CKB：Cell 不带 type。买 xUDT：type 的 code hash、hash type 和 args 逐字节等于报价里的那一种代币，args 只有 32 字节或其中 flags 的低 29 位为 0，data 前 16 字节按小端读出的数量不少于报价里的数量。这三种之外的 Cell 不付款 |
-| 检-4 | 卖家的 CKB lock 按 code hash 和 hash type 认定是 OmniLock，认证标志为 Bitcoin，没有启用管理员等附加模式；在锁单交易里按卖家的完整 lock 把输入分组，取这一组第一枚输入的 witness 里的签名，重建签名摘要，恢复出压缩公钥，它的 HASH160 等于认证值；`payee_script` 等于 `0014 ‖ 认证值`。恢复不出压缩公钥或对不上时停止付款 |
+| 检-4 | 按确认过的报价核对订单的 `payee_script` 和卖家锁单输入。指定收款地址时逐字节比对约定脚本。选择同钥核验时另验 Bitcoin OmniLock 签名及 P2WPKH 推导结果。任一所选检查失败都停止付款 |
 | 检-5 | `recipient_lock` 是买家自己的 CKB lock，`refund_lock` 是卖家的 |
 | 检-6 | 当前钱包地址的公钥哈希等于 `payer_pkh`。不等时提示「已为其他买家保留」 |
 | 检-7 | 当前 Bitcoin 高度距 D 至少 15 个区块；`reclaim_fallback` 的标志是绝对时间戳，按低 56 位读出的 F 距当前 CKB 时间至少 7 天，不晚于订单 Cell 生成后 90 天 |
@@ -181,9 +183,11 @@ commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生
 | 检-14 | 按已选定的付款输入估算交货交易的体积，不超过 500,000 字节。超过时停止付款 |
 | 检-15 | SPV 实例在正常更新：Info Cell 生成不超过 2 小时，已见的最高高度距 Bitcoin 链尖不超过 6 个区块，这个高度上 SPV 记录的区块哈希与 Bitcoin 数据源一致。取证服务另行确认可用：对一笔近期的 Bitcoin 交易取一份证明，返回的 Client Cell 存活，type script hash 等于订单的 `spv_type_hash`。不满足时暂不付款 |
 
-检-4 就是「按 CKB 身份收款」的落点。CCC 为 Bitcoin 钱包生成 OmniLock 地址时，认证值一律取压缩公钥的 HASH160，与钱包用哪种 Bitcoin 地址无关。所以 `0014 ‖ 认证值` 总是这把钥匙的 P2WPKH 脚本，持有这把钥匙的人花得了它。客户端从锁单交易的签名恢复公钥来核对这一点。签名放在卖家这把 lock 的脚本组第一枚输入的 witness 里，不一定在作品那枚输入的位置上：卖家同一把 lock 可以有几枚输入，别人也可以另加输入补容量。签名摘要覆盖本组各输入的 witness 和排在全部输入之后的附加 witness，Spore 的转移动作就在附加 witness 里，重建摘要时要一并算进去。签名的首字节不能用来判断钱包的地址类型：CCC 签名时把它统一改写到 31 至 34，探针 付-2 的交易里是 32。不是 CCC 生成的 OmniLock 可以把赎回脚本的哈希当认证值，这时恢复出的公钥对不上，客户端停止付款。[OmniLock 的认证方式](https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0042-omnilock/0042-omnilock.md#authentication) · [CCC 的 Bitcoin 签名实现](https://github.com/ckb-devrel/ccc/blob/a80ca8dee79a97b034ff430d148eb3db896690eb/packages/core/src/signer/btc/signerBtc.ts#L119-L128) · [ckb-auth 对 Bitcoin 签名首字节的处理](https://github.com/nervosnetwork/ckb-auth/blob/main/c/auth.c)
+**普通直付允许卖家指定独立的 BTC 收款地址。** 例如 S 用普通 secp256k1 锁签署锁单交易，指定冷钱包的 P2WPKH 地址收款。SDK 接收报价中独立确认的收款脚本，核对卖家输入、订单条款和付款输出。仅从订单复制该字段无法证明地址属于预期卖家。卖家填错地址，链上交货检查也不能替他追回 BTC。
 
-**钥匙花得了，不等于卖家的钱包里看得见。** 卖家的钱包用的是 Taproot 或嵌套 SegWit 账户时，这个 P2WPKH 地址未必显示在钱包里。卖家页面在锁单前核对钱包当前的 Bitcoin 地址就是这个地址，见卖-2。CCC 对钱包适配器给出的公钥字节直接做 HASH160，适配器给出未压缩公钥时，认证值对应不上 P2WPKH 地址，卖-2 一并核对公钥是 33 字节的压缩格式。首版限定一款具名钱包的原生 SegWit 账户，作为验证的最后一步：用它锁入一张真实订单，在钱包里看见这笔收款，再把它花掉。
+**同钥核验可选。** 需要按 CKB 身份推导地址时，限定不带附加模式的 Bitcoin OmniLock，按完整 lock 分组，从首输入 witness 恢复压缩公钥。签名摘要计入组内和所有附加 witness。公钥 HASH160 应等于认证值，`payee_script` 应等于 `0014 ‖ 认证值`。此路径不接受恢复失败或不匹配，也不会自动切换为独立地址。[OmniLock 的认证方式](https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0042-omnilock/0042-omnilock.md#authentication) · [CCC 的 Bitcoin 签名实现](https://github.com/ckb-devrel/ccc/blob/a80ca8dee79a97b034ff430d148eb3db896690eb/packages/core/src/signer/btc/signerBtc.ts#L119-L128) · [ckb-auth 对 Bitcoin 签名首字节的处理](https://github.com/nervosnetwork/ckb-auth/blob/main/c/auth.c)
+
+同钥模式下，卖家同时核对钱包当前的原生 SegWit 地址和压缩公钥，避免收款在钱包里不可见。独立收款模式只需 CKB 签名及约定的收款脚本。公开预签卖单仍按 O-01 和 O-04 核验。
 
 **订单 lock 要按 code hash 和 hash type 一起认。** CKB 用这两个字段共同定位脚本的代码。code hash 对、hash type 不对的订单照样建得出来，lock 在创建时不执行。到交货时节点按错的方式去找代码，找不到，交货和取回都发不出去，买家的 BTC 已经付出。部署信息按 CKB 网络登记这两个字段，客户端两项都核对，任何一项不符就停止签名。收款请求、买 CKB 和买 Spore 用的是同一把 lock，同样核对；哈希锁路线对哈希锁做同样的核对，见 3.3 节。[CKB 交易结构：代码定位](https://github.com/nervosnetwork/rfcs/blob/master/rfcs/0022-transaction-structure/0022-transaction-structure.md#code-locating)
 
@@ -198,7 +202,7 @@ commit  = ckbhash("ckb-btc/commit/v0" ‖ 0x02 ‖ 订单 outpoint ‖ 订单生
 | 编号 | 检查 |
 | --- | --- |
 | 卖-1 | 订单 lock 的 code hash 和 hash type 取自部署信息里当前 CKB 网络的登记值；条款编码以后能原样解析回来，`mode` 为 0 或 1，`spv_type_hash` 等于部署信息登记的现行实例，取证服务此刻返回的 Client 属于这个实例 |
-| 卖-2 | 钱包当前的 Bitcoin 地址是原生 SegWit 地址，它的脚本等于 `payee_script`，也等于 `0014 ‖ 认证值`；钱包给出的公钥是 33 字节的压缩公钥 |
+| 卖-2 | 确认收款网络与地址，核对报价和条款中的收款脚本。独立地址可以与锁单密钥分开。仅在选择同钥模式时要求当前钱包使用对应的原生 SegWit 地址和 33 字节压缩公钥 |
 | 卖-3 | `refund_lock` 是卖家自己的 lock。`mode = 0` 时 `recipient_lock` 是买家给出的 lock；`mode = 1` 时它留空，`payer_pkh` 必填 |
 | 卖-4 | `max_fee` 不超过合约上限；D、c、等待期和 SPV 停更期限在约定范围内，停更期限不短于等待期；`reclaim_fallback` 的标志是绝对时间戳，低 56 位是 UNIX 秒，F 在锁单后 14 至 90 天之间 |
 | 卖-5 | 卖 Spore 时作品不带 `mutant[]` 参数；卖 xUDT 时 args 只有 32 字节或其中 flags 的低 29 位为 0；订单 Cell 的容量够放条款 |
@@ -268,7 +272,7 @@ lock      订单 lock：payer_pkh 全零，recipient_lock = refund_lock = 收款
 | --- | --- | --- | --- |
 | D-01 | 甲付款，证明由与双方无关的账户提交 | Spore 17 进入甲的收件 lock | P1 |
 | D-02 | 收款请求：不带作品的付款，付款人用一只没有预先登记过地址的钱包 | 构造器核对 `payer_pkh` 为全零以后用钱包自己的输入，付款成功。请求 Cell 回到收款人，回执可按 outpoint 查到；被取回的请求查不出回执，显示「请求已收回，BTC 付款状态另查」 | P4 |
-| D-03 | 客户端由 S 的 CKB 地址推导收款脚本 | 与条款一致。S 同一把 lock 有几枚输入、另有人补容量、交易带着转移动作的附加 witness 时，按 S 的 lock 的组首 witness 取签名，照常通过。条款被换成别人的脚本、从锁单签名恢复出的公钥对不上认证值、OmniLock 启用了附加模式时，都在签名前拒绝付款 | P4、检-4 |
+| D-03 | S 用普通 secp256k1 锁单并指定独立 P2WPKH 地址，或选择 Bitcoin OmniLock 同钥核验 | 指定地址与条款一致且卖家输入匹配时通过。替换脚本或缺少卖家输入时拒绝。同钥模式覆盖多输入与附加 witness，恢复失败、认证值不符或附加模式均拒绝 | P4、检-4 |
 | D-04 | S 用一款具名钱包的原生 SegWit 账户锁入一张真实订单并收款，在钱包里看见这笔收款，再用同一钱包花掉 | 成功 | P4 |
 | D-05 | 订单 Cell 不带 type，买家没有任何 CKB，用 BTC 买下其中的 CKB | 付款前检查按买 CKB 的口径通过：Cell 不带 type，容量减手续费上限不低于报价的最低净收。这枚 Cell 进入买家由 BTC 钱包控制的 lock，实收容量不低于页面显示的最低净收，买家随后能花掉它 | P1、P4、检-3、检-12 |
 | D-06 | 订单 Cell 带一种不带扩展的 xUDT，买家用 BTC 买下其中的代币。另备三张订单：type 不是报价里的那一种代币；data 里的数量少于报价；args 里 flags 的低 29 位不为 0 | 第一张付款并交货，Cell 进入买家的 lock，代币数量不少于报价。另三张买家客户端在签名前停止。按 xUDT 的规则推理，未测 | 检-3 |
@@ -317,7 +321,7 @@ lock      订单 lock：payer_pkh 全零，recipient_lock = refund_lock = 收款
 | D-49 | 订单条款的 `max_fee` 超过合约上限，或大于订单 Cell 的容量 | 卖家页面在锁单前拒绝，买家客户端在付款前拒绝。绕过页面建出的订单，交货和取回照常进行，手续费按合约上限算。验收从一枚已经锁入的订单开始：取回后作品的 type 和 data 不变，lock 等于条款里的取回 lock，容量不少于输入容量减合约硬上限；不扣手续费和另加一枚不带 type 的输入补费两种做法都通过 | 交-7、取-2、卖-4、检-9 |
 | D-53 | 订单的 `mode` 非法；或 `reclaim_fallback` 的标志不是绝对时间戳，低 56 位仍是原定的 UNIX 秒 | 卖家页面在锁单前拒绝。绕过页面建出的订单，三条取回路径都在原定条件下开放，作品回到卖家 | 取-1、取-2、卖-1、卖-4 |
 | D-56 | `reclaim_fallback` 的数值写错：写成高度或时长这样的小数，或写成毫秒 | 卖家页面在锁单前拒绝，买家客户端不付款。绕过页面建出的订单：数值很小时卖家随时可以取回；写成毫秒时兜底分支不可用，作品在 SPV 见到 D＋c 再过 W 以后取回 | 取-1、卖-4、检-7 |
-| D-54 | 卖家的钱包用的是 Taproot 或嵌套 SegWit 账户 | 卖家页面不建单 | 卖-2 |
+| D-54 | 卖家当前 BTC 账户与锁单身份不同 | 可指定独立收款地址。选择同钥核验时，Taproot 或嵌套 SegWit 账户不能替代约定的 P2WPKH 地址 | 卖-2 |
 | D-57 | 作品较大：按实际付款输入估算的交货交易在 500,000 字节以内；换一枚前序交易很大的输入后超过 | 前者付款并交货成功；后者买家客户端在付款前停止，提示换一枚输入。输出超过 480,000 字节的作品，卖家页面不建直付订单 | 检-14、卖-7 |
 | D-58 | 条款里的 `amount` 与页面报价不同；买 CKB 时扣掉手续费上限后的容量低于报价的最低净收 | 两端在签名前停止 | 检-12、卖-6 |
 | D-59 | 钱包所在的测试网与数据源、SPV 实例的不是同一条，例如钱包在 Testnet3 或 Signet，实例跟踪 Testnet4 | 两端在签名前停止 | 检-13、卖-6 |
@@ -472,8 +476,9 @@ T_ckb − 1 小时         甲的客户端停止发起领取
 订单条款取 `mode = 1`，`recipient_lock` 留空，`payer_pkh` 必填。付款交易的承诺改用带收件人的形式：
 
 ```txt
-commit = ckbhash("ckb-btc/commit/v0" ‖ 0x03 ‖ 订单 outpoint ‖ 订单生成区块哈希
-                 ‖ pay_vout ‖ 完整 Molecule 收件 Script 的 CKB 哈希)
+context = 0x03    // BTCC 的 Cell 引用加序号和摘要格式
+payload = 订单 outpoint ‖ 订单生成区块哈希 ‖ pay_vout ‖ 收件 lock 的 hash
+commit = ckbhash("ckb-btc/commit/v0" ‖ context ‖ payload)
 
 table BuyerAuthorization {
     recipient_lock:  Script,     // 完整的收件 lock
@@ -594,7 +599,7 @@ listing_tx 是创建 L 的去见证交易。PaymentProof 使用直付的证明�
 | O-01 | S 的退款地址使用已登记的 Bitcoin OmniLock，参数为 04、20 字节公钥哈希、00。L 和收款输出均为相同公钥哈希的 P2WPKH。用前序交易复算 L 的 txid、序号和金额，净价、面值和深度须为正，合计不得超过 BTC 供应上限 | 伪造面值会使卖家实收不足，替换地址会转走价款 |
 | O-02 | 两种结果都要求登记实例的同一枚存活 Client 验证原始花费及约定深度，输入 0 必须恰为 L | 其他付款、交易池消息或假撤单可能取走作品 |
 | O-03 | 卖家用 [BIP143](https://bips.dev/143/) 的 SINGLE 加 ANYONECANPAY（0x83）预签输入 0 和对应输出 0。成交固定两个输入、三个输出，输出 0 精确支付 L 面值加净价。钱包按版本 2、锁定时间 0 和序列号 0xfffffffd 还原模板并验签 | 该签名允许成对移动输入输出，单凭签名不能保证位置和其余输出正确 |
-| O-04 | 买家只补一个不同的原生 P2WPKH 输入。输出 1 为同一公钥哈希的找零，至少 546 聪。用该公钥哈希替换 S 的 OmniLock 身份得到买家的收件 lock，不能另填。输出 2 必须为零金额的唯一 BTCC v0 用途 0x03，绑定订单出点、生成区块、输出序号 0 和完整收件 lock 的哈希 | 调换收件人、复用旧单或丢失本地收件指令可能导致错误交付 |
+| O-04 | 买家只补一个不同的原生 P2WPKH 输入。输出 1 为同一公钥哈希的找零，至少 546 聪。用该公钥哈希替换 S 的 OmniLock 身份得到买家的收件 lock，不能另填。输出 2 必须为零金额的唯一 BTCC v0 标记，采用 0x03 格式，绑定订单出点、生成区块、输出序号 0 和完整收件 lock 的哈希 | 调换收件人、复用旧单或丢失本地收件指令可能导致错误交付 |
 | O-05 | 买家使用 SIGHASH_ALL（0x01）签准全部输入和输出。按签-2 至签-5 核对输入 1 的前序交易、公钥和签名，身份取自找零。卖家签名由钱包在补齐前验证，L 的花费有效性由 Bitcoin 共识保证 | 仅凭可以任意复制的卖家部分签名，不能证明出资人同意交给谁 |
 | O-06 | 撤单只接受一进一出，输入为 L，唯一输出回到同一卖家 P2WPKH，金额大于零且小于 L。禁止用缺失的买家见证或解析失败来选择撤单 | 代交人若能删掉买家签名改走撤单，卖家就可能既收到钱又拿回作品 |
 | O-07 | 两条路径均按原输入的绝对位置输出，保留作品 type 和 data，扣费受订单和硬上限约束。拒绝额外带 type 的输入和重复订单组 | 攻击者可能改写作品、重复使用一个输出或多扣容量 |

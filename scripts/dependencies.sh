@@ -28,6 +28,6 @@ export_source() {
     printf '%s\n' "$sha" > "$stage/tree/.revision"
     mv -T "$stage/tree" "$dir"
 }
-export_source spv ckb-bitcoin-spv fd8ba4257020306c6bae466b0748bd1e42325de0 "${1:-}" verification verifier prover Cargo.toml LICENSE
-export_source ccc ccc 28fac9297c862645996d7db9d7d90fe388b0c49a "${2:-}" packages/bitcoin
+export_source spv ckb-bitcoin-spv c1f8f3185f5842dc5566f1bb5cb054ff74c17ad0 "${1:-}" verification verifier prover Cargo.toml LICENSE
+export_source ccc ccc 8e1cf6204a2ceac4396adadbf97dad34a8e6eff1 "${2:-}" packages/bitcoin
 cmp build/spv/verification/vectors/cell-commitment-v0.json build/ccc/packages/bitcoin/test/vectors/cell-commitment-v0.json

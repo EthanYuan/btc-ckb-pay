@@ -1,13 +1,15 @@
+import {
+  checkPaymentCommitment,
+  paymentPsbt,
+  paymentDigest,
+  type Payment,
+} from "./commitment.js";
 import { ccc } from "@ckb-ccc/core";
 import { Transaction } from "@scure/btc-signer";
 import {
-  buildPsbt,
   checkPayer,
-  checkCommitment,
-  commitment,
   parseBitcoin,
   type Funding,
-  type Payment,
   type Parsed,
 } from "@ckb-ccc/bitcoin";
 import {
@@ -75,7 +77,7 @@ export function instruction(p: Profile, o: Order, payment: Payment) {
     payeeScript: t.payeeScript,
     amountSats: String(t.amount),
     payVout: payment.vout,
-    commitment: commitment(reference(o), payment),
+    commitment: paymentDigest(reference(o), payment),
     payDeadlineHeight: t.deadline,
     minDepth: t.depth,
     reclaimWaitSeconds: String(t.wait),
@@ -121,7 +123,7 @@ export function planPayment(
   const outputs = [{ amount: t.amount, script: t.payeeScript }];
   if (total > t.amount + fee)
     outputs.push({ amount: total - t.amount - fee, script: change });
-  const psbt = buildPsbt(reference(o), purpose, selected, outputs, fee);
+  const psbt = paymentPsbt(reference(o), purpose, selected, outputs, fee);
   const unsigned = Transaction.fromPSBT(ccc.bytesFrom(psbt), {
     allowUnknownOutputs: true,
   }).unsignedTx;
@@ -212,7 +214,10 @@ export function matchPayment(o: Order, c: Candidate) {
   for (const [i, out] of tx.outputs.entries()) {
     if (out.script !== t.payeeScript || out.amount < t.amount) continue;
     try {
-      checkCommitment(tx, reference(o), { vout: i, recipient: c.recipient });
+      checkPaymentCommitment(tx, reference(o), {
+        vout: i,
+        recipient: c.recipient,
+      });
       payVout = i;
       break;
     } catch {
@@ -280,7 +285,7 @@ export function inspectSpend(o: Order, tx: ccc.Transaction) {
     out && out.amount >= o.terms.amount && out.script === o.terms.payeeScript,
     "wrong receipt output",
   );
-  checkCommitment(btc, reference(o), {
+  checkPaymentCommitment(btc, reference(o), {
     vout: m.payVout,
     recipient: m.authorization?.recipient,
   });

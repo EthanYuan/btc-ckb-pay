@@ -692,3 +692,31 @@ test("D-66 D-71 resolve old proof endpoints by the exact SPV type and reject dup
   publicD.spv.script.args = "0x77";
   assert.throws(() => pay.connectProfile(m, nodes), /SPV script/);
 });
+
+test("D-03 D-54 a CKB seller may specify an independent BTC script", () => {
+  const owner = script(9, hex(9, 20));
+  const q = { ...req, seller: owner, payeeScript: "0x0014" + "ca".repeat(20) };
+  const patch = { recipient: owner, refund: owner, payeeScript: q.payeeScript };
+  const a = { ...draft, terms: { ...terms, ...patch } };
+  assert.equal(pay.checkDraft(profile, a, q, state).canLock, true);
+  assert.equal(
+    pay.checkBeforePayment(profile, order(patch), q, buyerContext).canPay,
+    true,
+  );
+  for (const payeeScript of [wallet.script, "0x6a", "0x", "0x0014"]) {
+    const changed = { ...q, payeeScript };
+    assert.equal(pay.checkDraft(profile, a, changed, state).canLock, false);
+    assert.equal(
+      pay.checkBeforePayment(profile, order(patch), changed, buyerContext)
+        .canPay,
+      false,
+    );
+  }
+  assert.equal(
+    pay.checkBeforePayment(profile, order(patch), q, {
+      ...buyerContext,
+      identityVerified: false,
+    }).canPay,
+    false,
+  );
+});

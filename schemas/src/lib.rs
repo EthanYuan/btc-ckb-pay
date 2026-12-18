@@ -10,7 +10,7 @@ use bitcoin::{
 };
 use btc_ckb_cell_rules::{amount_after_fee, timestamp_seconds, Timestamp};
 use btc_ckb_commit::{
-    digest, has_exactly_one_marked_output, has_matching_output, CellReference, Purpose,
+    digest, has_exactly_one_marked_output, has_matching_output, CellReference, CellSuffix,
 };
 use btc_tx::StrippedTransaction;
 use ckb_gen_types::{packed::Script, prelude::*};
@@ -162,17 +162,17 @@ impl Order {
     pub fn target(&self) -> Option<u32> {
         self.deadline.checked_add(self.depth.into())
     }
-    pub fn purpose(&self, pay_vout: u32, chosen: Option<&[u8]>) -> Result<Purpose> {
+    pub fn purpose(&self, pay_vout: u32, chosen: Option<&[u8]>) -> Result<CellSuffix> {
         if self.version != 0 {
             return Err(Error::Mode);
         }
         match (self.mode, &self.recipient, chosen) {
-            (0, Some(_), None) => Ok(Purpose::Payment { pay_vout }),
+            (0, Some(_), None) => Ok(CellSuffix::Index { index: pay_vout }),
             (1, None, Some(lock)) if self.payer != [0; 20] => {
                 script(lock)?;
-                Ok(Purpose::PaymentTo {
-                    pay_vout,
-                    recipient_lock_hash: ckb_hash::blake2b_256(lock),
+                Ok(CellSuffix::IndexHash {
+                    index: pay_vout,
+                    hash: ckb_hash::blake2b_256(lock),
                 })
             }
             _ => Err(Error::Mode),

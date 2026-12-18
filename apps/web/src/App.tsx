@@ -3,7 +3,8 @@ import { parseRoute, routeLink, translate, type Route } from './mode';
 import { Header } from './Header';
 const Testnet = lazy(() => import('./Testnet').then((m) => ({ default: m.Testnet })));
 
-const Playground = lazy(() => import('./playground/Playground'));
+const Playground =
+  import.meta.env.MODE === 'testnet3' ? null : lazy(() => import('./playground/Playground'));
 
 export function App({ initial }: { initial?: Route }) {
   const [route, setRoute] = useState(() => initial ?? parseRoute(location.search));
@@ -24,7 +25,7 @@ export function App({ initial }: { initial?: Route }) {
   const props = { route, setRoute };
   return (
     <div data-mode={route.mode}>
-      {route.mode === 'playground' ? (
+      {Playground && route.mode === 'playground' ? (
         <Suspense
           fallback={
             <p className="loading" role="status">

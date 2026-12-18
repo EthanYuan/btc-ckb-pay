@@ -1,0 +1,75 @@
+{
+  "network": "Testnet3",
+  "ckbGenesis": "0x10639e0895502b5688a6be8cf69460d76541bfa4821629d86d62ba0aae3f9606",
+  "bitcoinGenesis": "000000000933ea01ad0ee984209779baaec3ced90fa3f408719526f8d77f4943",
+  "revision": "0364aa31499c3a71a0b4ce38ef138866e150e108",
+  "hash": "0x29136aaeee301b9c81fb70f58e56d19d26bc3d65e2ce8118aa93241354cf3ddb",
+  "bytes": 257493,
+  "cycles": "1648143",
+  "feeShannons": "257493",
+  "inputs": [
+    {
+      "outPoint": {
+        "txHash": "0xf11a1977cbc66a413e68496ce808210030dff9a024ef7147d0182c76e3450bbb",
+        "index": "0"
+      },
+      "blockNumber": 23423608,
+      "capacityShannons": "10000000000000"
+    },
+    {
+      "outPoint": {
+        "txHash": "0x0153c3f6626af52475c4dfe43441a5ff25c09e838f02f7e710d9773440beb494",
+        "index": "0"
+      },
+      "blockNumber": 23423623,
+      "capacityShannons": "10000000000000"
+    },
+    {
+      "outPoint": {
+        "txHash": "0x81a415e3c946ac8374ab4bb018fa720d974b7e578e62229d121e7ccda339d565",
+        "index": "0"
+      },
+      "blockNumber": 23423626,
+      "capacityShannons": "10000000000000"
+    }
+  ],
+  "outputs": [
+    {
+      "index": 0,
+      "role": "pay-order-lock",
+      "lockHash": "0xb64f63ee267d323617a302d032952ea0e64ce1b3115af82bc829c12ad72029e2",
+      "capacityShannons": "22619700000000",
+      "bytes": 226136,
+      "codeHash": "0x44bf6dd738c18c4ca1e6329a0383c54b6a1ee811e8c5065ed1a4585d68486e96",
+      "hashType": "data2",
+      "sha256": "314c54f90638a3a731aba8f5470024df8e68f4e66dd9c618914b6bbf5c3e3694"
+    },
+    {
+      "index": 1,
+      "role": "htlc-lock",
+      "lockHash": "0xb64f63ee267d323617a302d032952ea0e64ce1b3115af82bc829c12ad72029e2",
+      "capacityShannons": "3075700000000",
+      "bytes": 30696,
+      "codeHash": "0xd4f59e36e5603e4990ca41ddf3aea773d44e58a0d9d03a584cfce38902625ba0",
+      "hashType": "data2",
+      "sha256": "72c5cd7b7e1e6fdd719d22b73253aa0db46addf73a70dd8127b5a9ae34423479"
+    },
+    {
+      "index": 2,
+      "role": "change",
+      "lockHash": "0xb64f63ee267d323617a302d032952ea0e64ce1b3115af82bc829c12ad72029e2",
+      "capacityShannons": "4304599742507",
+      "bytes": 0
+    }
+  ],
+  "status": "committed",
+  "submittedAt": "2026-12-18T03:44:05.137Z",
+  "blockNumber": 23423656,
+  "blockHash": "0x9997842eb47d437e1e77cd097863cc26b06ddc4e0f11a30218bb60aea54710d4",
+  "blockTime": "2026-12-18T03:44:26.378Z",
+  "verifiedAt": "2026-12-18T03:44:33.435Z",
+  "liveCodeMatches": [
+    true,
+    true
+  ]
+}

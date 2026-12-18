@@ -96,12 +96,23 @@ function Illustration({ request }: { request: boolean }) {
   );
 }
 
+import { Merchant } from './Merchant';
 import { NetworkOrder } from './NetworkOrder';
 import { selectProfile } from './networks';
 export function Testnet({ route }: { route: Route }) {
   const profile = selectProfile(route.network);
   const t = translate(route.lang),
     request = route.view === 'request';
+  if (import.meta.env.MODE === 'testnet3' && profile.network === 'Testnet3' && !request)
+    return (
+      <main id="main" className="desk-main">
+        <Merchant lang={route.lang} />
+        <details>
+          <summary>{t('手动操作 · 连接 CCC 钱包', 'Manual tools · Connect a CCC wallet')}</summary>
+          <NetworkOrder route={route} />
+        </details>
+      </main>
+    );
   return (
     <main id="main" className="network">
       <div className="gallery">
@@ -134,20 +145,29 @@ export function Testnet({ route }: { route: Route }) {
             <div className="network-note">
               <Icon name="lock" size={18} />
               <span>
-                {t(
-                  '这张网还没有登记 Pay 合约。可查看区块高度，练习请使用模拟订单。',
-                  'No Pay deployment is registered on this network. Use Playground to try an order.',
-                )}
+                {import.meta.env.MODE === 'testnet3'
+                  ? t(
+                      '该网络仅供查询。要创建订单，请切换至 Testnet3。',
+                      'Read only. Switch to Testnet3 to create an order.',
+                    )
+                  : t(
+                      '这张网还没有登记 Pay 合约。可查看区块高度，练习请使用模拟订单。',
+                      'No Pay deployment is registered on this network. Use Playground to try an order.',
+                    )}
               </span>
             </div>
           )}
-          <a className="primary" href={routeLink({ ...route, mode: 'playground' })}>
-            {t('进入练习场', 'Enter Playground')}
-            <Icon name="arrow" size={21} />
-          </a>
-          <p className="hint">
-            {t('使用模拟订单，全程无需钱包。', 'Try a simulated order without a wallet.')}
-          </p>
+          {import.meta.env.MODE !== 'testnet3' && (
+            <>
+              <a className="primary" href={routeLink({ ...route, mode: 'playground' })}>
+                {t('进入练习场', 'Enter Playground')}
+                <Icon name="arrow" size={21} />
+              </a>
+              <p className="hint">
+                {t('使用模拟订单，全程无需钱包。', 'Try a simulated order without a wallet.')}
+              </p>
+            </>
+          )}
         </section>
       </div>
     </main>

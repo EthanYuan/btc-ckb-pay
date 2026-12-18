@@ -1,7 +1,8 @@
+import { checkPaymentCommitment } from "./commitment.js";
 import { ccc } from "@ckb-ccc/core";
 import { sha256 } from "@noble/hashes/sha2.js";
 import { Address, NETWORK, TEST_NETWORK, OutScript } from "@scure/btc-signer";
-import { parseBitcoin, checkCommitment, type Funding } from "@ckb-ccc/bitcoin";
+import { parseBitcoin, type Funding } from "@ckb-ccc/bitcoin";
 import { ensure, reference, ZERO, type Order, type Profile } from "./order.js";
 import type { Candidate } from "./payment.js";
 const id = (value: string) => {
@@ -128,7 +129,7 @@ export class Esplora {
       if (out.amount < o.terms.amount || out.script !== o.terms.payeeScript)
         continue;
       try {
-        checkCommitment(tx, reference(o), { vout, recipient });
+        checkPaymentCommitment(tx, reference(o), { vout, recipient });
         possible = true;
         break;
       } catch {

@@ -26,7 +26,11 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
               className={view === activeView ? 'selected' : ''}
               onClick={() => onView(view)}
             >
-              {view === 'art' ? t('作品订单', 'Artwork') : t('收款请求', 'Payment request')}
+              {view === 'art'
+                ? import.meta.env.MODE === 'testnet3' && route.network === 'testnet'
+                  ? t('卖家工作台', 'Seller studio')
+                  : t('作品订单', 'Artwork')
+                : t('收款请求', 'Payment request')}
             </button>
           ))}
         </div>
@@ -62,14 +66,23 @@ export function Header({ route, setRoute, onView, activeView = route.view, pract
                 <option value="testnet4">Testnet4</option>
                 <option value="mainnet">{t('主网 · 只读', 'Mainnet · read only')}</option>
               </select>
-              <a
-                className="navlink"
-                aria-label={t('练习场', 'Playground')}
-                href={routeLink({ ...route, mode: 'playground' })}
-              >
-                <Icon name="play" size={15} />
-                <span>{t('练习场', 'Playground')}</span>
-              </a>
+              {import.meta.env.MODE === 'testnet3' ? (
+                <a
+                  className="navlink practice-link"
+                  href={'./practice/' + routeLink({ ...route, view: 'art' })}
+                >
+                  {t('练习场', 'Practice')}
+                </a>
+              ) : (
+                <a
+                  className="navlink"
+                  aria-label={t('练习场', 'Playground')}
+                  href={routeLink({ ...route, mode: 'playground' })}
+                >
+                  <Icon name="play" size={15} />
+                  <span>{t('练习场', 'Playground')}</span>
+                </a>
+              )}
             </>
           )}
           <span className="sep" />

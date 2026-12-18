@@ -1,7 +1,6 @@
+import { checkPaymentCommitment, paymentPsbt } from "./commitment.js";
 import { ccc } from "@ckb-ccc/core";
 import {
-  buildPsbt,
-  checkCommitment,
   checkPayer,
   parseBitcoin,
   type Funding,
@@ -125,7 +124,7 @@ export function purchaseTemplate(
   );
   const change = funding.amount - s.price - fee;
   ensure(fee > 0n && change >= 546n, "insufficient change");
-  const raw = buildPsbt(
+  const raw = paymentPsbt(
     ref,
     { vout: 0, recipient: buyer },
     [
@@ -188,7 +187,7 @@ export function classifyListingSpend(
     hashType: s.seller.hashType,
     args: ccc.bytesConcat([4], pkh, [0]),
   });
-  checkCommitment(tx, ref, { vout: 0, recipient });
+  checkPaymentCommitment(tx, ref, { vout: 0, recipient });
   const auth = checkPayer(tx, 1, previous, pkh, true);
   ensure(auth, "missing buyer authorization");
   return {

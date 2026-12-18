@@ -12,6 +12,7 @@
     "preview": "vite preview"
   },
   "dependencies": {
+    "@ckb-ccc/connector-react": "2.3.1",
     "@ckb-ccc/core": "1.24.0",
     "@ckb-ccc/uni-sat": "1.2.8",
     "react": "^19.3.1",

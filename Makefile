@@ -36,3 +36,5 @@ preflight: check check-config
 	$(MAKE) check-config PROFILE=config/pay.mainnet.json
 	python3 scripts/preflight.py
 	python3 scripts/preflight.py --network testnet4
+	python3 scripts/check-testnet3-release.py
+	$(MAKE) check-config PROFILE=deployments/testnet3-v0/pay.testnet.json

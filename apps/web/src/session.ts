@@ -19,3 +19,11 @@ export function memoryJournal() {
     },
   };
 }
+
+export function acceptsBitcoin(network: string, signer: { type: string; network?: string }) {
+  return (
+    signer.type === 'BTC' &&
+    ((network === 'Testnet3' && signer.network === 'btcTestnet') ||
+      (network === 'Testnet4' && signer.network === 'btcTestnet4'))
+  );
+}

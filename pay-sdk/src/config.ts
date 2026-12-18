@@ -61,7 +61,10 @@ export function connectProfile(m: Manifest, nodes: Endpoints): Profile {
     const key = [d.order.codeHash, d.order.hashType, d.spv.typeHash].join("/");
     ensure(!seen.has(key), "ambiguous order deployment");
     seen.add(key);
-    ensure(d.omni && d.order, "missing wallet or order lock");
+    ensure(
+      d.order && (!d.publicSales || d.omni),
+      "missing wallet or order lock",
+    );
     for (const code of [d.order, d.omni, d.spore, d.xudt, d.htlc]) {
       if (!code) continue;
       ensure(

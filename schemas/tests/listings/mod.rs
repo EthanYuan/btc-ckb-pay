@@ -64,9 +64,9 @@ pub(super) fn build(
         } else {
             buyer.clone()
         };
-        let purpose = btc_ckb_commit::Purpose::PaymentTo {
-            pay_vout: 0,
-            recipient_lock_hash: recipient.calc_script_hash().unpack(),
+        let purpose = btc_ckb_commit::CellSuffix::IndexHash {
+            index: 0,
+            hash: recipient.calc_script_hash().unpack(),
         };
         tx.output.push(out(49500, [&[0, 20][..], &pkh].concat()));
         tx.output

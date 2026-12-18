@@ -1,0 +1,9 @@
+{
+  "network": "Testnet3",
+  "manifest": "testnet.json",
+  "ckbRpc": "https://testnet.ckb.dev",
+  "bitcoinApi": "https://blockstream.info/testnet/api",
+  "proofs": {
+    "0xba9d95de114a38f42097b7a3a06eff2d6d661a77835a1d13d25bb87a3d78c5ae": "https://spv-testnet.rgbpp.com"
+  }
+}

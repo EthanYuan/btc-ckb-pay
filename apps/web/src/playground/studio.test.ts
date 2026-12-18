@@ -1,0 +1,23 @@
+import { it, expect } from 'vitest';
+import { practice, runAll, advance, mint, accept, receipt } from './studio';
+it('D-01 H-19 D-54 A-01 simulates all paths, refills bids and keeps receipts local', () => {
+  const first = practice();
+  const queued = runAll(first);
+  expect(queued.orders.map((o) => o.method)).toEqual(['B1', 'B2', 'B3', 'B4']);
+  expect(first.orders).toHaveLength(0);
+  expect(new Set(queued.orders.map((o) => o.asset)).size).toBe(4);
+  expect(() => accept(queued, queued.inventory[0]!.id, 'B1', 'payer')).toThrow();
+  const step = advance(queued);
+  expect(step.orders.map((o) => o.status)).toEqual(['lock', 'fund', 'lock', 'lock']);
+  const done = advance(advance(advance(advance(step))));
+  expect(done.orders.every((o) => o.status === 'done')).toBe(true);
+  expect(done.round).toBe(2);
+  expect(advance(done).round).toBe(2);
+  expect(Object.keys(done.orders[1]!.txs)).toEqual(['fund', 'lock', 'delivery', 'receipt']);
+  expect(Object.values(done.orders[3]!.txs).every((id) => id.startsWith('demo-'))).toBe(true);
+  expect(receipt(done, done.orders[1]!.txs.receipt!, 'en').join(' ')).toContain('sat');
+  expect(receipt(done, 'demo-invalid', 'en')).toEqual([]);
+  expect(mint(done).inventory.length).toBe(first.inventory.length + 1);
+  expect(runAll(done).orders).toHaveLength(8);
+  expect(practice().orders).toHaveLength(0);
+});

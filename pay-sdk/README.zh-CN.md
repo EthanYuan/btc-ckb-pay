@@ -9,7 +9,7 @@
 仓库根目录运行 `npm test --prefix pay-sdk`。[完整调用示例](test/flow.mjs)使用包的公开入口，演示双方签名、关页后恢复、交付、查回执和买家签名花出第一笔 CKB。CCC 和 Bitcoin 签名使用临时生成的密钥。示例在内存中模拟节点、取证和确认。单独的 CKB-VM 测试验证链上规则。
 
 1. 读取公开部署清单和对应的[本机节点配置](../tools/deliver/README.zh-CN.md)，调用 `connectProfile(manifest, nodes)` 得到 profile，再用 `networkClient(profile)` 创建钱包使用的 client。通过异步函数 `walletGenesis` 独立读取钱包当前的 Bitcoin 网络。地址前缀无法区分各条测试链，无法判断时停止。配置里未登记部署时只能诊断网络。
-2. 构造 `Draft` 和 `Quote`。金额用 bigint，分别以聪和 shannon 计。卖家用压缩公钥对应的 Bitcoin OmniLock 和原生 SegWit 地址。收款请求的付款人哈希全零，收件和取回都用卖家 lock，双方核对备注。买卖订单指定买家 P2WPKH 哈希，核对具体 Spore、CKB 最低净收或 xUDT 类型与数量。模式 1 在付款时承诺买家指定的收件 lock。依次调用 `prepareOrder(session, draft, quote, source)` 和 `submit(signer.client, signed)`，记下第 0 号输出的 outpoint。
+2. 构造 `Draft` 和 `Quote`。金额用 bigint，分别以聪和 shannon 计。卖家可用普通 CKB signer 签单。将独立确认的 `pay.accountScript(profile, address)` 同时填入 `draft.terms.payeeScript` 和 `quote.payeeScript`。买家从可信报价取得地址，不从待核订单复制。省略 `quote.payeeScript` 时，SDK 要求 Bitcoin OmniLock 和同钥 P2WPKH 地址，检查失败就停止。收款请求的付款人哈希全零，收件和取回都用卖家 lock，双方核对备注。买卖订单指定买家 P2WPKH 哈希，核对具体 Spore、CKB 最低净收或 xUDT 类型与数量。模式 1 在付款时承诺买家指定的收件 lock。依次调用 `prepareOrder(session, draft, quote, source)` 和 `submit(signer.client, signed)`，记下第 0 号输出的 outpoint。
 3. 钱包提供可用 UTXO 和完整前序交易。用持久存储保存收款指令。签名前展示金额、收件人、选币、手续费、找零、期限和三条取回条件。SPV 停更过久或到达兜底时间时，卖家可取回未交付的资产，买家已付 BTC 不退。
 
 ```ts

@@ -58,7 +58,7 @@ export type Deployment = {
   publicSales?: boolean;
   version: number;
   order: Code;
-  omni: Code;
+  omni?: Code;
   htlc?: Code;
   spore?: Code;
   xudt?: Code;
@@ -165,7 +165,11 @@ export type Draft = {
   type?: ccc.Script;
   data: ccc.Hex;
 };
-export type Quote = { amount: bigint; seller: ccc.Script } & (
+export type Quote = {
+  amount: bigint;
+  seller: ccc.Script;
+  /** Independently confirmed BTC destination. Omit for same-key verification. */ payeeScript?: ccc.Hex;
+} & (
   | { kind: "request"; memo: ccc.Hex }
   | ({ buyer: ccc.Script; payerPkh: ccc.Hex } & (
       | { kind: "spore"; type: ccc.Script; data: ccc.Hex }
@@ -230,7 +234,7 @@ function validPolicy(p: Profile, t: Terms) {
 function deadline(
   p: Profile,
   t: Terms,
-  s: State,
+  s: Pick<State, "now" | "health">,
   created: number,
   days: number,
 ) {
@@ -242,7 +246,10 @@ function deadline(
     t.deadline - s.health.bitcoinHeight >= policy(p).paymentMargin
   );
 }
-export function validateNetwork(p: Profile, w: Wallet) {
+export function validateNetwork(
+  p: Profile,
+  w: Pick<Wallet, "ckbGenesis" | "bitcoinGenesis" | "walletGenesis">,
+) {
   return (
     w.ckbGenesis === p.ckbGenesis &&
     w.walletGenesis === p.bitcoinGenesis &&
@@ -348,29 +355,50 @@ export function draftOutput(d: Deployment, a: Draft) {
     capacity: a.capacity,
   });
 }
-export function checkDraft(p: Profile, a: Draft, q: Quote, s: State) {
+// Restrict independent addresses to standard spendable payment script templates.
+function matchesPayee(d: Deployment, q: Quote, actual: ccc.Hex) {
+  if (q.payeeScript === undefined) return omni(d, q.seller, actual);
+  return (
+    actual === q.payeeScript &&
+    /^0x(0014[0-9a-f]{40}|(0020|5120)[0-9a-f]{64}|76a914[0-9a-f]{40}88ac|a914[0-9a-f]{40}87)$/.test(
+      actual,
+    )
+  );
+}
+type SellerState = Pick<State, "now" | "health"> & {
+  wallet: Wallet | Pick<Wallet, "ckbGenesis" | "bitcoinGenesis">;
+};
+export function checkDraft(p: Profile, a: Draft, q: Quote, s: SellerState) {
   const d = p.deployment;
   ensure(d, "unconfigured");
   const t = a.terms,
     w = s.wallet,
     output = draftOutput(d, a),
     n = ccc.bytesFrom(a.data).length;
-  const key = ccc.bytesFrom(w.publicKey);
+  const key = "publicKey" in w ? ccc.bytesFrom(w.publicKey) : undefined;
   const r = results("seller", [
     validTerms(d, t) &&
       healthy(d, s.health, s.now) &&
       encodeOrder(orderCodec.decode(output.lock.args)) === output.lock.args,
-    omni(d, q.seller, t.payeeScript) &&
-      w.script === t.payeeScript &&
-      key.length === 33 &&
-      secp256k1.utils.isValidPublicKey(key) &&
-      ccc.hexFrom(ccc.btcEcdsaPublicKeyHash(key)) ===
-        t.payeeScript.replace("0x0014", "0x"),
+    matchesPayee(d, q, t.payeeScript) &&
+      (q.payeeScript !== undefined ||
+        (!!key &&
+          "script" in w &&
+          w.script === t.payeeScript &&
+          key.length === 33 &&
+          secp256k1.utils.isValidPublicKey(key) &&
+          ccc.hexFrom(ccc.btcEcdsaPublicKeyHash(key)) ===
+            t.payeeScript.replace("0x0014", "0x"))),
     parties(t, q),
     validPolicy(p, t) && deadline(p, t, s, s.now, 14),
     goods(d, q, a.type, a.data) &&
       a.capacity >= BigInt(output.occupiedSize + n) * 100000000n,
-    price(t, q, a.capacity) && validateNetwork(p, w),
+    price(t, q, a.capacity) &&
+      ("walletGenesis" in w
+        ? validateNetwork(p, w)
+        : q.payeeScript !== undefined &&
+          w.ckbGenesis === p.ckbGenesis &&
+          w.bitcoinGenesis === p.bitcoinGenesis),
     output.toBytes().length + n + 4 <= 480000,
   ]);
   return {
@@ -390,7 +418,7 @@ export function checkBeforePayment(p: Profile, o: Live, q: Quote, s: Context) {
       validTerms(d, t) &&
       encodeOrder(t) === c.lock.args,
     goods(d, q, c.type, o.cell.outputData),
-    s.identityVerified && omni(d, q.seller, t.payeeScript),
+    s.identityVerified && matchesPayee(d, q, t.payeeScript),
     parties(t, q),
     q.kind === "request" ? null : s.wallet.pkh === t.payerPkh,
     deadline(p, t, s, o.createdAt, 7),

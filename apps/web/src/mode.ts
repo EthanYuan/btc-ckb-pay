@@ -14,7 +14,7 @@ export type Route = {
 export function parseRoute(search: string): Route {
   const q = new URLSearchParams(search);
   const modes = q.getAll('mode');
-  const playground = modes.length === 1 && modes[0] === 'playground';
+  const playground = import.meta.env.MODE !== 'testnet3' && modes.length === 1 && modes[0] === 'playground';
   const ns = q.getAll('network');
   const id = q.get('replay') ?? q.get('scenario');
   return {

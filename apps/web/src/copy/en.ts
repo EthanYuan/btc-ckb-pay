@@ -56,7 +56,7 @@ const sellerChecks: Record<string, CheckCopy> = {
     topic: 'Receiving address',
     rule: () =>
       rule(
-        "The wallet's current Bitcoin address is a native SegWit address. Its script equals `payee_script` and equals `0014 ‖ auth value`. The public key the wallet gives is a 33-byte compressed key.",
+        'Confirm the receiving network and address against the draft. Only same-key verification requires a matching native SegWit account and compressed public key.',
         '§2.6 卖-2',
       ),
   },
@@ -140,11 +140,11 @@ const buyerChecks: Record<string, CheckCopy> = {
   },
   'check-4': {
     label: '检-4',
-    topic: 'Receiving script matches the CKB identity',
+    topic: 'Agreed receiving script and seller input',
     rule: (subject) => {
       const w = words[subject];
       return rule(
-        `The ${w.seller}'s CKB lock is identified as OmniLock by code hash and hash type, its auth flag is Bitcoin, and no extra mode such as an administrator is enabled. In the lock transaction the inputs are grouped by the ${w.seller}'s full lock; from the signature in the witness of that group's first input the signing digest is rebuilt and the compressed public key recovered. Its HASH160 equals the auth value, and \`payee_script\` equals \`0014 ‖ auth value\`. If no compressed public key can be recovered, or it does not match, the payment stops.`,
+        `Check the ${w.seller}'s input and the agreed BTC script. If no independent address is specified, verify the Bitcoin OmniLock signature and its matching P2WPKH script. Stop on any mismatch.`,
         subject === 'paymentRequest' ? '§2.6 检-4, §2.7' : '§2.6 检-4',
       );
     },
@@ -155,7 +155,10 @@ const buyerChecks: Record<string, CheckCopy> = {
     rule: (subject) =>
       subject === 'paymentRequest'
         ? rule("The recipient lock and the reclaim lock are both the payee's lock.", '§2.7')
-        : rule("`recipient_lock` is the buyer's own CKB lock, and `refund_lock` is the seller's.", '§2.6 检-5'),
+        : rule(
+            "`recipient_lock` is the buyer's own CKB lock, and `refund_lock` is the seller's.",
+            '§2.6 检-5',
+          ),
   },
   'check-6': {
     label: '检-6',
@@ -458,7 +461,9 @@ export const en = {
     ),
     allPass: 'All checks pass.',
     stopped: (count: number) =>
-      count === 1 ? 'The client stops: 1 check did not pass.' : `The client stops: ${count} checks did not pass.`,
+      count === 1
+        ? 'The client stops: 1 check did not pass.'
+        : `The client stops: ${count} checks did not pass.`,
     observed: {
       confirmations: (have: string, need: number) => `${have} confirmations; ${need} required`,
       beforeDeadline: (blocks: number, need: number) =>
@@ -686,7 +691,10 @@ export const en = {
     spent: {
       delivered: 'The cell was delivered. Reclaim no longer applies.',
       reclaimed: {
-        spore: rule('Reclaimed: the output went to the reclaim lock in the order, with the same type and data.', '取-2'),
+        spore: rule(
+          'Reclaimed: the output went to the reclaim lock in the order, with the same type and data.',
+          '取-2',
+        ),
         paymentRequest: rule(
           'Reclaimed: the request cell went back to the reclaim lock in the order.',
           '取-2, §2.7',
@@ -712,10 +720,7 @@ export const en = {
       reclaimed: 'Request reclaimed; check the BTC payment separately',
       notFound: 'No such request cell is known.',
     },
-    reclaimedRule: rule(
-      'The payer checks that payment on Bitcoin, using the payment instruction.',
-      '§2.7',
-    ),
+    reclaimedRule: rule('The payer checks that payment on Bitcoin, using the payment instruction.', '§2.7'),
     fields: {
       ckbTx: 'CKB transaction',
       witness: 'Witness',
@@ -762,7 +767,8 @@ export const en = {
     },
     'payment-request': {
       title: 'Payment request and receipt',
-      summary: 'A CKB user asks for BTC with no asset attached; the transaction that settles the request is the receipt.',
+      summary:
+        'A CKB user asks for BTC with no asset attached; the transaction that settles the request is the receipt.',
       steps: {
         draft: {
           title: 'The payee writes a request',
@@ -770,7 +776,7 @@ export const en = {
         },
         'checks-pass': {
           title: 'The payer checks the request and pays',
-          text: "The request cell has 30 confirmations. `payer_pkh` is all zero, so Payer Q pays from a wallet whose address was never registered. Four checks read differently for a request.",
+          text: 'The request cell has 30 confirmations. `payer_pkh` is all zero, so Payer Q pays from a wallet whose address was never registered. Four checks read differently for a request.',
         },
         'deliver-now': {
           title: 'Paid; the proof can be fetched',
@@ -788,7 +794,8 @@ export const en = {
     },
     'seller-reclaims': {
       title: 'Not delivered: the seller reclaims',
-      summary: 'Nobody pays. The three reclaim conditions side by side, through an SPV stall that is too short to count.',
+      summary:
+        'Nobody pays. The three reclaim conditions side by side, through an SPV stall that is too short to count.',
       steps: {
         'unpaid-past-deadline': {
           title: 'Nobody has paid, and D has passed',

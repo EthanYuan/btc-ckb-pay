@@ -118,20 +118,56 @@ type Purchase = Session & {
   storage: Journal;
   confirmed: boolean;
 };
+type SellerSession =
+  | Session
+  | {
+      profile: Profile;
+      signer: ccc.Signer;
+      btc?: Esplora;
+      walletGenesis?: undefined;
+    };
+
+async function sellerInput(
+  d: NonNullable<Profile["deployment"]>,
+  quote: Quote,
+  script: ccc.Hex,
+  tx: ccc.Transaction,
+  client: ccc.Client,
+) {
+  if (quote.payeeScript === undefined)
+    return verifySeller(d, quote.seller, script, tx, client);
+  // The CKB input authorizes this order. Independent BTC key ownership is not inferred.
+  const i = await tx.findInputIndexByLock(quote.seller, client);
+  return quote.payeeScript === script && i !== undefined && i >= 0;
+}
+
 export async function prepareOrder(
-  s: Session,
+  s: SellerSession,
   draft: Draft,
   quote: Quote,
   source?: ccc.Cell,
   feeRate?: bigint,
 ) {
-  const { profile: p, signer, walletGenesis } = s,
+  const { profile: p, signer } = s,
     btc = s.btc ?? new Esplora(p);
   const d = p.deployment;
   ensure(d, "unconfigured");
+  const sellerWallet = async () => {
+    if (quote.payeeScript === undefined) {
+      ensure(s.walletGenesis, "same-key verification requires a BTC wallet");
+      return readWallet(p, s.signer, btc, s.walletGenesis);
+    }
+    const chains = await networks(p, signer.client, btc);
+    if (s.walletGenesis)
+      ensure(
+        (await s.walletGenesis()) === p.bitcoinGenesis,
+        "wallet network mismatch",
+      );
+    return chains;
+  };
   const verify = async () => {
     const [wallet, health, tip, owner] = await Promise.all([
-      readWallet(p, signer, btc, walletGenesis),
+      sellerWallet(),
       probe(signer.client, btc, d, draft.terms.depth),
       signer.client.getTipHeader(),
       signer.getRecommendedAddressObj(),
@@ -162,14 +198,8 @@ export async function prepareOrder(
   );
   await verify();
   ensure(
-    await verifySeller(
-      d,
-      quote.seller,
-      draft.terms.payeeScript,
-      signed,
-      signer.client,
-    ),
-    "invalid seller signature",
+    await sellerInput(d, quote, draft.terms.payeeScript, signed, signer.client),
+    "invalid seller authorization",
   );
   return signed;
 }
@@ -187,7 +217,7 @@ export async function reviewPayment(s: Purchase): Promise<Review> {
   const [health, identityVerified, inputsVerified, existing] =
     await Promise.all([
       probe(ckb, btc, d, o.terms.depth),
-      verifySeller(d, quote.seller, o.terms.payeeScript, o.tx, ckb),
+      sellerInput(d, quote, o.terms.payeeScript, o.tx, ckb),
       btc.verifyCoins(plan.selected),
       history(o, btc.payments(o, recipient)),
     ]);
